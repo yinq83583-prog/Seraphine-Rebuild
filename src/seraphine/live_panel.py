@@ -18,6 +18,7 @@ class LivePanel:
         self._filedialog = filedialog
         self._overlay = None
         self._selected = None
+        self._strategy_summary = "尚无阵容策略数据。"
 
         self.connection = tk.StringVar(value="未连接 · 仅在明确点击连接后访问本机")
         self.info = tk.StringVar(value="对局时间 —   地图 —   模式 —")
@@ -132,6 +133,15 @@ class LivePanel:
         self.detail.set(f"玩家：{row.get('name', '—')}  ·  英雄：{row.get('champion', '—')}  ·  分路：{row.get('position', '—')}  ·  K/D/A：{kda}  ·  补刀：{row.get('creep_score', '—')}")
         self._update_overlay()
 
+    def set_strategy_summary(self, payload):
+        """Accept only an already validated strategy payload from the strategy panel."""
+        lanes = payload.get("lane_matchups", []) if isinstance(payload, dict) else []
+        lane_lines = [f"{x.get('lane', '分路')}：{x.get('verdict', '数据不足')}" for x in lanes[:5] if isinstance(x, dict)]
+        curve = payload.get("power_timing", {}) if isinstance(payload, dict) else {}
+        peak = curve.get("peak_phase", "数据不足") if isinstance(curve, dict) else "数据不足"
+        self._strategy_summary = "对线：" + (" / ".join(lane_lines) if lane_lines else "数据不足") + f"\\n阵容发力：{peak}"
+        self._update_overlay()
+
     def toggle_overlay(self):
         if self._overlay is not None and self._overlay.winfo_exists():
             self._overlay.destroy()
@@ -163,7 +173,7 @@ class LivePanel:
             f"玩家：{row.get('name', '—')}\\n英雄：{row.get('champion', '—')}\\n分路：{row.get('position', '—')}\\n"
             f"K/D/A：{row.get('kills', '—')}/{row.get('deaths', '—')}/{row.get('assists', '—')}\\n"
             f"补刀：{row.get('creep_score', '—')}  ·  视野：{row.get('ward_score', '—')}\\n"
-            "仅显示本局实时接口数据；不包含历史优劣势或装备建议。")
+            f"{self._strategy_summary}\\n策略结论来自独立导入数据，不代表实时客户端检测。")
 
     def _render(self, snapshot):
         seconds = int(snapshot["game_time"])
