@@ -150,9 +150,39 @@ def review_match(anchor_value: Any, history_value: Any) -> dict:
             if cs is not None and jungle is not None:
                 cs_rates.append(round((cs + jungle) / (match["duration"] / 60), 2))
         champion_counts = defaultdict(int)
+        matchup_counts = defaultdict(lambda: {"games": 0, "wins": 0, "losses": 0})
+        item_counts = defaultdict(int)
+        for match in eligible:
+            own = next((p for p in match["participants"] if p["puuid"] == current["puuid"]), None)
+            if own is None:
+                continue
+            if own["champion"] == current["champion"]:
+                for item in own["items"]:
+                    if item:
+                        item_counts[item] += 1
+            # Compare only opposing players in the same recorded lane.
+            if own["position"] and own["team_id"] is not None:
+                enemies = [p for p in match["participants"]
+                           if p["team_id"] is not None and p["team_id"] != own["team_id"]
+                           and p["position"] == own["position"] and p["champion"]]
+                if len(enemies) == 1:
+                    enemy = enemies[0]
+                    bucket = matchup_counts[enemy["champion"]]
+                    bucket["games"] += 1
+                    if own["win"] is True:
+                        bucket["wins"] += 1
+                    elif own["win"] is False:
+                        bucket["losses"] += 1
         for p in samples:
             if p["champion"]:
                 champion_counts[p["champion"]] += 1
+        matchup_samples = [
+            {"enemy_champion": champ, **stats,
+             "win_rate": round(stats["wins"] / (stats["wins"] + stats["losses"]) * 100, 1)
+                         if stats["wins"] + stats["losses"] else None,
+             "reliability": "usable" if stats["games"] >= 5 else "low_sample"}
+            for champ, stats in sorted(matchup_counts.items(), key=lambda kv: (-kv[1]["games"], kv[0]))
+        ]
         players.append({
             "puuid": current["puuid"],
             "riot_id": current["riot_id"],
@@ -172,6 +202,11 @@ def review_match(anchor_value: Any, history_value: Any) -> dict:
                 "win_rate": round(sum(wins) / len(wins) * 100, 1) if wins else None,
                 "cs_per_min_average": round(sum(cs_rates) / len(cs_rates), 2) if cs_rates else None,
                 "champion_samples": dict(sorted(champion_counts.items(), key=lambda kv: (-kv[1], kv[0]))[:5]),
+                "same_lane_matchups": matchup_samples[:8],
+                "same_champion_item_samples": [
+                    {"item_id": item, "appearances": count}
+                    for item, count in sorted(item_counts.items(), key=lambda kv: (-kv[1], kv[0]))[:6]
+                ],
             },
         })
     return {
