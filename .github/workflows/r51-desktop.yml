@@ -1,0 +1,45 @@
+name: R51 Windows x64 desktop
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'src/seraphine/offline_runtime.py'
+      - 'src/seraphine/desktop.py'
+      - 'desktop_entry.py'
+      - 'tests/test_offline_desktop_r51.py'
+      - '.github/workflows/r51-desktop.yml'
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Offline regression
+        shell: pwsh
+        run: |
+          $env:PYTHONPATH = "src"
+          python -m unittest discover -s tests -p test_offline_desktop_r51.py -v
+      - name: Build single file desktop
+        shell: pwsh
+        run: |
+          python -m pip install pyinstaller==6.12.0
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --paths src --name Seraphine_R51 desktop_entry.py
+      - name: Test frozen executable with synthetic input
+        shell: pwsh
+        run: |
+          $ally = @(1..5 | ForEach-Object { @{ name = "test-ally-$_"; puuid = "a-$_"; label = "test"; kda = $_ } })
+          $enemy = @(1..5 | ForEach-Object { @{ name = "test-enemy-$_"; puuid = "e-$_"; label = "test"; kda = $_ } })
+          @{ sortedAlly = $ally; sortedEnemy = $enemy; lanes = @() } | ConvertTo-Json -Depth 8 | Set-Content smoke-input.json -Encoding utf8
+          $p = Start-Process -FilePath .\dist\Seraphine_R51.exe -ArgumentList '--import-result smoke-input.json --export smoke-output.json' -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "Smoke test timed out" }
+          if ($p.ExitCode -ne 0 -or -not (Test-Path smoke-output.json)) { throw "Frozen EXE failed" }
+          $data = Get-Content smoke-output.json -Raw | ConvertFrom-Json
+          if ($data.teams.ally.Count -ne 5 -or $data.teams.enemy.Count -ne 5 -or $data.availability.patch_recommendations -ne $false) { throw "Wrong output" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Seraphine_R51_Windows_x64
+          path: dist/Seraphine_R51.exe
+          if-no-files-found: error
