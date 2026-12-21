@@ -8,7 +8,7 @@ from tools.audit_r17_dependencies import build_report, imports_from_code, pyz_to
 
 
 def _pyz(entries):
-    header = b"PYZ\\0" + bytes.fromhex("cb0d0d0a")
+    header = b"PYZ\0" + bytes.fromhex("cb0d0d0a")
     body = bytearray(header + bytes(4))
     toc = {}
     for name, code in entries.items():
@@ -23,7 +23,7 @@ def _pyz(entries):
 
 
 def test_import_scanner_finds_nested_imports():
-    code = compile("def f():\\n import json\\n from pathlib import importlib\\n", "x.py", "exec")
+    code = compile("def f():\n import json\n from pathlib import importlib\n", "x.py", "exec")
     names = {item["name"] for item in imports_from_code(code)}
     assert "json" in names
     assert "pathlib" in names
@@ -31,8 +31,8 @@ def test_import_scanner_finds_nested_imports():
 
 def test_pyz_dependency_report_counts_modules_and_internal_edges():
     archive = _pyz({
-        "app.main": compile("import app.core\\nimport json\\n", "main.py", "exec"),
-        "app.core": compile("VALUE = 1\\n", "core.py", "exec"),
+        "app.main": compile("import app.core\nimport json\n", "main.py", "exec"),
+        "app.core": compile("VALUE = 1\n", "core.py", "exec"),
     })
     report = build_report(archive)
     assert report["module_count"] == 2
