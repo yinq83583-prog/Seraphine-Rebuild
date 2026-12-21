@@ -19,6 +19,7 @@ class LivePanel:
         self._overlay = None
         self._selected = None
         self._strategy_summary = "尚无阵容策略数据。"
+        self._opening_head="对局分析 · 等待数据"
 
         self.connection = tk.StringVar(value="未连接 · 仅在明确点击连接后访问本机")
         self.info = tk.StringVar(value="对局时间 —   地图 —   模式 —")
@@ -146,8 +147,13 @@ class LivePanel:
                 action_lines.append(f"{lane}：{actions[0]}")
         curve = payload.get("power_timing", {}) if isinstance(payload, dict) else {}
         peak = curve.get("peak_phase", "数据不足") if isinstance(curve, dict) else "数据不足"
-        self._strategy_summary = "五路对线：" + (" / ".join(lane_lines) if lane_lines else "数据不足") + f"\\n分路应对：" + ("；".join(action_lines) if action_lines else "先补足样本，稳健运营") + f"\\n阵容发力：{peak}"
+        self._strategy_summary = "五路对线：" + (" / ".join(lane_lines) if lane_lines else "数据不足") + f"\n分路应对：" + ("；".join(action_lines) if action_lines else "先补足样本，稳健运营") + f"\n阵容发力：{peak}"
         self._update_overlay()
+
+    def set_opening(self,head,payload,source):
+        self._opening_head=head
+        self._opening_source=source
+        self.set_strategy_summary(payload)
 
     def toggle_overlay(self):
         if self._overlay is not None and self._overlay.winfo_exists():
@@ -157,14 +163,16 @@ class LivePanel:
         import tkinter as tk
         self._overlay = tk.Toplevel(self.frame)
         self._overlay.title("Seraphine · 迷你实时信息")
-        self._overlay.geometry("330x190+80+80")
+        self._overlay.geometry("+80+80")
         self._overlay.attributes("-topmost", True)
-        self._overlay.configure(background="#172536")
+        self._overlay.configure(background="#100f11")
         self._overlay.protocol("WM_DELETE_WINDOW", self._close_overlay)
-        self._overlay_text = tk.StringVar(value="等待选择玩家或本局实时数据。")
-        tk.Label(self._overlay, textvariable=self._overlay_text, justify="left", anchor="nw",
-                 background="#172536", foreground="#edf4fb", font=("Microsoft YaHei UI", 10),
-                 padx=14, pady=14, wraplength=300).pack(fill="both", expand=True)
+        self._overlay_text=tk.StringVar()
+        self._heading=tk.StringVar()
+        self._advice=tk.StringVar()
+        for var,color,weight in ((self._heading,"#ff9580","bold"),(self._advice,"#ffce58","normal"),(self._overlay_text,"#f2f2f2","normal")):
+            tk.Label(self._overlay,textvariable=var,justify="left",anchor="w",background="#100f11",
+                     foreground=color,font=("Microsoft YaHei UI",9,weight),wraplength=390,padx=10,pady=4).pack(fill="x")
         self._update_overlay()
 
     def _close_overlay(self):
@@ -176,11 +184,13 @@ class LivePanel:
         if self._overlay is None or not self._overlay.winfo_exists():
             return
         row = self._selected or {}
-        self._overlay_text.set(
-            f"玩家：{row.get('name', '—')}\\n英雄：{row.get('champion', '—')}\\n分路：{row.get('position', '—')}\\n"
-            f"K/D/A：{row.get('kills', '—')}/{row.get('deaths', '—')}/{row.get('assists', '—')}\\n"
-            f"补刀：{row.get('creep_score', '—')}  ·  视野：{row.get('ward_score', '—')}\\n"
-            f"{self._strategy_summary}\\n策略结论来自独立导入数据，不代表实时客户端检测。")
+        lines=self._strategy_summary.splitlines()
+        self._heading.set(self._opening_head+"\n"+lines[0])
+        self._advice.set("\n".join(lines[1:]))
+        live=(f"{row.get('name','—')} · {row.get('champion','—')} · {row.get('position','—')}  "
+              f"{row.get('kills','—')}/{row.get('deaths','—')}/{row.get('assists','—')}  "
+              f"补刀 {row.get('creep_score','—')}  视野 {row.get('ward_score','—')}") if row else ""
+        self._overlay_text.set(getattr(self,"_opening_source","等待导入或选人")+("\n"+live if live else ""))
 
     def _render(self, snapshot):
         seconds = int(snapshot["game_time"])

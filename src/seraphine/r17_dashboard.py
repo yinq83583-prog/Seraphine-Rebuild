@@ -106,17 +106,28 @@ class R17Dashboard:
 
     def set_document(self,doc):
         self.data=doc
-        self.history=doc.get("origin")=="历史复盘"
+        self.history=doc.get("is_review",False)
         self.teams=doc["teams"]
         self.side.set("ally")
         self.rows={lane_key(r):r for r in doc["presentation"]["full"].get("lanes",[]) if isinstance(r,dict)}
         self.source.configure(text=doc["origin"]+"  ·  点击分路查看详情    "+doc.get("timing",""))
         self.draw()
+        if self.history or doc["origin"]=="阵容策略":
+            self.notify(doc["origin"]+"已同步到总览与迷你窗。")
+        self.sync_overlay()
+
+    def sync_overlay(self):
+        labels=dict(LANES)
+        rows=[dict(r,lane=labels.get(k,k or "未知")) for k,r in self.rows.items()]
+        self.send_overlay(self.title.cget("text")+"  "+self.tiers.cget("text"),
+                          {"lane_matchups":rows,"lane_plans":self.data.get("plans",[]),
+                           "power_timing":self.data.get("power_timing",{})},
+                          self.data["origin"]+" · "+("蓝方视角，非实时" if self.history else "以导入或选人信息为准"))
 
     def strategy(self,payload):
         self.set_document({"origin":"阵容策略","teams":{"ally":payload.get("lane_players") or payload.get("team",[]),"enemy":payload.get("opponents",[])},
             "presentation":{"full":{"lanes":payload.get("lane_matchups",[])}},"plans":payload.get("lane_plans",[]),
-            "timing":payload.get("power_timing",{}).get("summary","")})
+            "power_timing":payload.get("power_timing",{}),"timing":payload.get("power_timing",{}).get("summary","")})
 
     def review(self,result):
         teams={"ally":[],"enemy":[]}
@@ -126,7 +137,7 @@ class R17Dashboard:
                 kda=h["kda_average"],games=h["sample_count"],win_rate=h["win_rate"],cs=h["cs_per_min_average"],
                 series=h["recent_trend"].get("recent_series",[])))
         payload=build_draft_strategy_payload(teams["ally"],teams["enemy"])
-        self.set_document({"origin":"历史复盘","teams":teams,"presentation":{"full":{"lanes":payload["lane_matchups"]}},
+        self.set_document({"origin":"历史复盘","is_review":True,"teams":teams,"presentation":{"full":{"lanes":payload["lane_matchups"]}},
             "plans":payload["lane_plans"],"timing":"蓝方视角 · "+str(result["anchor"]["patch"])})
 
     def draw(self):

@@ -88,8 +88,7 @@ def launch(smoke_output=None):
             for i in range(min(5, len(lanes), len(plans)))
         )
         opening_info.set(f"开局分析摘要：{lane_text}。分路打法：{plan_text or '样本不足，先稳健运营'}。阵容协同覆盖 {synergy['coverage_percent']}%；发力峰值：{curve['peak_phase']}。详细证据和应对方案见“阵容策略分析”。")
-        if live_panel_ref["panel"] is not None:
-            live_panel_ref["panel"].set_strategy_summary(payload)
+
     toolbar = ttk.Frame(shell)
 
     state = {"doc": None, "busy": False}
@@ -218,6 +217,9 @@ def launch(smoke_output=None):
             root.after_idle(history.show_player_detail)
     dashboard.select_history=select_history
     history.on_result=dashboard.review
+    dashboard.send_overlay=live.set_opening
+    dashboard.notify=status.set
+    tk.Button(rail,text="迷你窗",command=live.toggle_overlay,bg="#090909",fg="#eee",relief="flat").pack(side="bottom",pady=5)
     tk.Label(rail,text="S",font=("Segoe UI",19,"bold"),fg="#a28afa",bg="#090909").pack(pady=12)
     nav=[]
     for index,title in enumerate(("总览","我方","敌方","分路","实时","复盘","图鉴","策略")):
@@ -254,6 +256,16 @@ def launch(smoke_output=None):
                 root.update_idletasks()
                 assert tab.index("current")==i
             tab.select(0)
+            demo=[{"position":pos,"team_id":side,"riot_id":pos,"puuid":str(side)+pos,"champion":"Test",
+                    "history":{"kda_average":2,"sample_count":10,"win_rate":50,"cs_per_min_average":6,
+                               "recent_trend":{"recent_series":[{"kda":i,"win":i%2==0,"cs_per_min":6} for i in range(10)]}}}
+                  for side in (100,200) for pos in ("TOP","JUNGLE","MIDDLE","BOTTOM","UTILITY")]
+            dashboard.review({"anchor":{"patch":"test"},"players":demo})
+            live.toggle_overlay()
+            root.update_idletasks()
+            assert live._overlay.winfo_exists() and "蓝方" in live._heading.get()
+            assert all(len(c.find_all())>=31 for c in dashboard.cols)
+            live.toggle_overlay()
             dashboard.buttons[1].invoke()
             dashboard.buttons[0].invoke()
             root.update_idletasks()
