@@ -1,0 +1,48 @@
+name: R17 Analysis Recovery
+
+on:
+  push:
+    paths:
+      - "recovery-input/**"
+      - "tools/disassemble_recovered.py"
+      - ".github/workflows/r17-analysis-recovery.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up matching Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Recover original Python 3.12 bytecode
+        run: python tools/disassemble_recovered.py
+
+      - name: Build pycdc decompiler
+        continue-on-error: true
+        run: |
+          git clone --depth 1 https://github.com/zrax/pycdc.git /tmp/pycdc
+          cmake -S /tmp/pycdc -B /tmp/pycdc/build -DCMAKE_BUILD_TYPE=Release
+          cmake --build /tmp/pycdc/build --config Release -j2
+
+      - name: Generate pycdc output when supported
+        continue-on-error: true
+        run: |
+          /tmp/pycdc/build/pycdas recovery-output/app_lol_analysis.pyc > recovery-output/analysis.pycdas.txt
+          /tmp/pycdc/build/pycdc recovery-output/app_lol_analysis.pyc > recovery-output/analysis.recovered.py
+
+      - name: Upload recovery outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: r17-analysis-recovery
+          path: recovery-output/
+          if-no-files-found: error
+          retention-days: 30
