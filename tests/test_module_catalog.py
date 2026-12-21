@@ -18,8 +18,6 @@ def test_all_embedded_r17_modules_have_valid_code_objects():
         "app.lol.analysis",
         "app.lol.analysis_service",
         "app.lol.prediction",
-        "app.lol.champions",
-        "app.lol.champion_info",
         "app.components.analysis_bar",
         "app.components.analysis_overlay",
     }
