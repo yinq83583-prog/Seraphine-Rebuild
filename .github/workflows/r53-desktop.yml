@@ -12,6 +12,7 @@ on:
       - 'README_R59.md'
       - 'README_R60.md'
       - 'README_R61.md'
+      - 'tests/test_draft_watcher_r61.py'
       - 'src/seraphine/history_review.py'
       - 'src/seraphine/history_panel.py'
       - 'desktop_entry.py'
@@ -63,6 +64,8 @@ jobs:
           python -m unittest discover -s tests -p 'test_team_synergy_r58.py' -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m unittest discover -s tests -p 'test_player_presentation_r60.py' -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p 'test_draft_watcher_r61.py' -v
       - name: Compile desktop modules
         shell: pwsh
         run: |
