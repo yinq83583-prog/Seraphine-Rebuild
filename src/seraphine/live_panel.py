@@ -137,9 +137,16 @@ class LivePanel:
         """Accept only an already validated strategy payload from the strategy panel."""
         lanes = payload.get("lane_matchups", []) if isinstance(payload, dict) else []
         lane_lines = [f"{x.get('lane', '分路')}：{x.get('verdict', '数据不足')}" for x in lanes[:5] if isinstance(x, dict)]
+        plans = payload.get("lane_plans", []) if isinstance(payload, dict) else []
+        action_lines = []
+        for index, plan in enumerate(plans[:5]):
+            lane = lanes[index].get("lane", "分路") if index < len(lanes) else "分路"
+            actions = plan.get("actions", []) if isinstance(plan, dict) else []
+            if actions:
+                action_lines.append(f"{lane}：{actions[0]}")
         curve = payload.get("power_timing", {}) if isinstance(payload, dict) else {}
         peak = curve.get("peak_phase", "数据不足") if isinstance(curve, dict) else "数据不足"
-        self._strategy_summary = "对线：" + (" / ".join(lane_lines) if lane_lines else "数据不足") + f"\\n阵容发力：{peak}"
+        self._strategy_summary = "五路对线：" + (" / ".join(lane_lines) if lane_lines else "数据不足") + f"\\n分路应对：" + ("；".join(action_lines) if action_lines else "先补足样本，稳健运营") + f"\\n阵容发力：{peak}"
         self._update_overlay()
 
     def toggle_overlay(self):
