@@ -221,6 +221,7 @@ def review_match(anchor_value: Any, history_value: Any) -> dict:
             if cs is not None and jungle is not None:
                 cs_rates.append(round((cs + jungle) / (match["duration"] / 60), 2))
         champion_counts = defaultdict(int)
+        champion_stats = defaultdict(lambda: {"games": 0, "wins": 0, "losses": 0, "kda_total": 0.0, "kda_count": 0})
         matchup_counts = defaultdict(lambda: {"games": 0, "wins": 0, "losses": 0})
         item_counts = defaultdict(int)
         for match in eligible:
@@ -247,6 +248,21 @@ def review_match(anchor_value: Any, history_value: Any) -> dict:
         for p in samples:
             if p["champion"]:
                 champion_counts[p["champion"]] += 1
+                bucket = champion_stats[p["champion"]]
+                bucket["games"] += 1
+                if p["win"] is True: bucket["wins"] += 1
+                elif p["win"] is False: bucket["losses"] += 1
+                value = _ratio(p["stats"]["kills"], p["stats"]["deaths"], p["stats"]["assists"])
+                if value is not None:
+                    bucket["kda_total"] += value
+                    bucket["kda_count"] += 1
+        champion_proficiency = [
+            {"champion": champ, "games": stats["games"],
+             "win_rate": round(stats["wins"] / (stats["wins"] + stats["losses"]) * 100, 1) if stats["wins"] + stats["losses"] else None,
+             "average_kda": round(stats["kda_total"] / stats["kda_count"], 2) if stats["kda_count"] else None,
+             "confidence": "sample_based" if stats["games"] >= 5 else "low_sample"}
+            for champ, stats in sorted(champion_stats.items(), key=lambda kv: (-kv[1]["games"], kv[0]))[:8]
+        ]
         matchup_samples = [
             {"enemy_champion": champ, **stats,
              "win_rate": round(stats["wins"] / (stats["wins"] + stats["losses"]) * 100, 1)
@@ -273,6 +289,7 @@ def review_match(anchor_value: Any, history_value: Any) -> dict:
                 "win_rate": round(sum(wins) / len(wins) * 100, 1) if wins else None,
                 "cs_per_min_average": round(sum(cs_rates) / len(cs_rates), 2) if cs_rates else None,
                 "champion_samples": dict(sorted(champion_counts.items(), key=lambda kv: (-kv[1], kv[0]))[:5]),
+                "champion_proficiency": champion_proficiency,
                 "same_lane_matchups": matchup_samples[:8],
                 "performance_profile": _performance_profile(len(samples), round(sum(valid_kdas) / len(valid_kdas), 2) if valid_kdas else None, round(sum(wins) / len(wins) * 100, 1) if wins else None, round(sum(cs_rates) / len(cs_rates), 2) if cs_rates else None),
                 "recent_trend": _recent_trend([(p, m) for m in eligible for p in m["participants"] if p["puuid"] == current["puuid"]]),
@@ -296,6 +313,35 @@ def review_match(anchor_value: Any, history_value: Any) -> dict:
         for player in players:
             player["history"].setdefault("relative_ranks", {}).setdefault(metric, None)
 
+    # Compare each recorded lane independently; missing data is never treated as zero.
+    lane_comparison = []
+    for lane in ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"):
+        sides = {}
+        for team_id, side_name in ((100, "blue"), (200, "red")):
+            row = next((p for p in players if p["position"] == lane and p["team_id"] == team_id), None)
+            sides[side_name] = ({
+                "player": row["riot_id"] or row["puuid"][:12],
+                "sample_count": row["history"]["sample_count"],
+                "kda": row["history"]["kda_average"],
+                "win_rate": row["history"]["win_rate"],
+                "cs_per_min": row["history"]["cs_per_min_average"],
+                "champion": row["champion"],
+            } if row else None)
+        blue, red = sides["blue"], sides["red"]
+        comparable = bool(blue and red and blue["sample_count"] >= 5 and red["sample_count"] >= 5)
+        evidence = []
+        if comparable:
+            for metric in ("kda", "win_rate", "cs_per_min"):
+                left, right = blue[metric], red[metric]
+                if left is not None and right is not None:
+                    evidence.append({"metric": metric, "blue": left, "red": right, "difference": round(left-right, 2)})
+        lane_comparison.append({
+            "lane": lane, "blue": blue, "red": red,
+            "confidence": "sample_based" if comparable and evidence else "low_sample",
+            "verdict": "数据可比较" if comparable and evidence else "样本不足",
+            "evidence": evidence,
+            "response_plan": ["按该分路可验证的历史差异调整风险预算；仍需结合当前等级、兵线、装备与打野位置。"] if comparable and evidence else ["该分路历史样本不足，不判断强弱；先稳健补刀、保持视野，并根据实时兵线和人数差决策。"],
+        })
     return {
         "format": "seraphine-post-match-review-r53",
         "source": "imported Riot Match-V5 JSON; offline analysis",
@@ -306,6 +352,7 @@ def review_match(anchor_value: Any, history_value: Any) -> dict:
                    "exact_puuid": True, "excluded_anchor_match": True},
         "eligible_history_match_count": len(eligible),
         "players": players,
+        "lane_comparison": lane_comparison,
         "availability": {"live_data": False, "historical_data": True,
                          "patch_mixing": False, "queue_mixing": False,
                          "name_based_identity": False},
