@@ -8,6 +8,7 @@ from pathlib import Path
 from .offline_runtime import analyze_roster, export_json, import_analysis, read_json
 from .live_client import normalize_snapshot
 from .live_panel import LivePanel
+from .history_panel import HistoryPanel
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Seraphine 对局分析工作台")
@@ -175,11 +176,14 @@ def launch(smoke_output=None):
     lane.pack(fill="both",expand=True)
     live = LivePanel(tab)
     tab.add(live.frame, text="实时战绩")
+    history = HistoryPanel(tab)
+    tab.add(history.frame, text="赛后复盘")
     ttk.Label(shell,textvariable=note,style="Muted.TLabel",wraplength=870).pack(anchor="w")
     ttk.Label(shell,textvariable=status,wraplength=870).pack(anchor="w",pady=(7,0))
     root.after(120,poll)
     def close():
         live.close()
+        history.close()
         root.destroy()
     root.protocol("WM_DELETE_WINDOW", close)
     if smoke_output is not None:
