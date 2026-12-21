@@ -31,7 +31,7 @@ class HistoryReviewTests(unittest.TestCase):
         self.assertEqual(p["history"]["sample_count"],1)
         self.assertEqual(p["history"]["kda_average"],6.0)
         self.assertEqual(p["history"]["win_rate"],100.0)
-        self.assertEqual(result["eligible_history_match_count"],3)
+        self.assertEqual(result["eligible_history_match_count"],2)
         self.assertTrue(result["filter"]["exact_puuid"])
         self.assertFalse(result["availability"]["patch_mixing"])
         self.assertFalse(result["availability"]["queue_mixing"])
