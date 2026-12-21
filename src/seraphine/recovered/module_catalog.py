@@ -13,8 +13,6 @@ _MODULE_FILES = {
     "app.lol.analysis": "app_lol_analysis.pyc.gz.b64",
     "app.lol.analysis_service": "app_lol_analysis_service.pyc.gz.b64",
     "app.lol.prediction": "app_lol_prediction.pyc.gz.b64",
-    "app.lol.champions": "app_lol_champions.pyc.gz.b64",
-    "app.lol.champion_info": "app_lol_champion_info.pyc.gz.b64",
     "app.components.analysis_bar": "app_components_analysis_bar.pyc.gz.b64",
     "app.components.analysis_overlay": "app_components_analysis_overlay.pyc.gz.b64",
 }
