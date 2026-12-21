@@ -16,7 +16,7 @@ on:
       - 'tests/test_static_catalog_r55.py'
       - 'src/seraphine/static_catalog.py'
       - 'src/seraphine/static_catalog_panel.py'
-      - 'README_R54.md'
+      - 'README_R55.md'
       - '.github/workflows/r53-desktop.yml'
 jobs:
   build:
@@ -46,7 +46,7 @@ jobs:
       - name: Frozen GUI creation smoke test
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath .\dist\Seraphine_R54.exe -ArgumentList '--gui-smoke --export gui-output.json' -PassThru
+          $p = Start-Process -FilePath .\dist\Seraphine_R55.exe -ArgumentList '--gui-smoke --export gui-output.json' -PassThru
           if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "GUI smoke timed out" }
           if ($p.ExitCode -ne 0 -or -not (Test-Path gui-output.json)) { throw "GUI failed" }
           $gui = Get-Content gui-output.json -Raw | ConvertFrom-Json
@@ -54,5 +54,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Seraphine_R55_Windows_x64
-          path: dist/Seraphine_R54.exe
+          path: dist/Seraphine_R55.exe
           if-no-files-found: error
