@@ -18,7 +18,10 @@ class HistoryFormatError(ValueError):
 def _finite_number(value, *, integer=False):
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    if not math.isfinite(value) or value < 0:
+    try:
+        if not math.isfinite(value) or value < 0:
+            return None
+    except OverflowError:
         return None
     if integer and int(value) != value:
         return None
