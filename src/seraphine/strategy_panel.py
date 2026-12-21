@@ -29,6 +29,7 @@ class StrategyPanel:
         self.lcu_events=queue.Queue()
         self.lcu_connected=False
         self.catalog_path=Path.home()/'.seraphine'/'data_dragon_zh_CN.json'
+        self._last_draft_signature=None
         self.status=tk.StringVar(value="导入包含 lane_pairs、team、patch 的分析 JSON。缺失数据会显示“数据不足”，不会根据英雄名字猜测克制或出装。")
         bar=ttk.Frame(self.frame); bar.pack(fill="x",pady=(0,8))
         self.load_button=ttk.Button(bar,text="导入阵容分析数据",command=self.choose)
@@ -174,6 +175,29 @@ class StrategyPanel:
                 lines.append(f"{pos} · {champ} · {local}")
             return label+"："+"；".join(lines)
         self.lcu_status.set("游戏选人：已连接 · "+describe(data.get("ally_roster",[]),"我方")+" | "+describe(data.get("enemy_roster",[]),"对方"))
+        ally=[]; enemy=[]
+        for source,target in ((data.get("ally_roster",[]),ally),(data.get("enemy_roster",[]),enemy)):
+            for player in source:
+                cid=str(player.get("championId") or 0)
+                if cid=="0": continue
+                target.append({**player,"name":by_key.get(cid) or f"Champion ID {cid}"})
+        signature=(tuple((p.get("position"),p.get("championId")) for p in ally),
+                   tuple((p.get("position"),p.get("championId")) for p in enemy))
+        if signature!=self._last_draft_signature and (ally or enemy):
+            self._last_draft_signature=signature
+            try:
+                result=build_draft_strategy_payload(ally,enemy)
+                result["team"]=ally
+                self.payload=result
+                self.text.configure(state="normal")
+                self.text.delete("1.0","end")
+                self.text.insert("end",self.format_result(result))
+                self.text.configure(state="disabled")
+                self.export_button.configure(state="normal")
+                self.status.set("检测到选人变化，已自动更新阵容结构分析。缺少历史样本的对线结论保持“数据不足”。")
+                if self.on_analysis:self.on_analysis(result)
+            except Exception as exc:
+                self.status.set("已读取选人，但阵容分析暂不可用："+str(exc))
 
     def poll(self):
         if self.closed:return
