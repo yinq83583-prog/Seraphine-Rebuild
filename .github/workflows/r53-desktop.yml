@@ -25,6 +25,8 @@ on:
       - 'src/seraphine/recovered/draft_strategy.py'
       - 'tests/test_draft_strategy_r57.py'
       - 'tests/test_team_synergy_r58.py'
+      - 'tests/test_player_presentation_r60.py'
+      - 'src/seraphine/recovered/player_presentation.py'
       - 'src/seraphine/recovered/team_synergy.py'
       - 'README_R57.md'
       - 'README_R58.md'
@@ -58,6 +60,8 @@ jobs:
           python -m unittest discover -s tests -p 'test_draft_strategy_r57.py' -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m unittest discover -s tests -p 'test_team_synergy_r58.py' -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p 'test_player_presentation_r60.py' -v
       - name: Compile desktop modules
         shell: pwsh
         run: |
