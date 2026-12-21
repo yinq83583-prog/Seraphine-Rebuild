@@ -26,9 +26,9 @@ class HistoryPanel:
         self.meta=__import__("tkinter").StringVar(value="版本 —   队列 —   可用历史比赛 —")
         self.detail=__import__("tkinter").StringVar(value="选择一名玩家，查看同分路历史对局和常用装备样本。")
         ttk.Label(self.frame,textvariable=self.meta,style="Muted.TLabel").pack(anchor="w",pady=(0,6))
-        cols=("side","name","champion","position","kda","history_kda","win_rate","cs_min","samples")
-        labels=("阵营","玩家 Riot ID","本局英雄","位置","本局 KDA","历史平均 KDA","历史胜率","历史补刀/分钟","样本场数")
-        widths=(62,150,100,70,75,95,80,100,75)
+        cols=("side","name","champion","position","kda","history_kda","win_rate","cs_min","samples","kda_rank","win_rank","cs_rank")
+        labels=("阵营","玩家 Riot ID","本局英雄","位置","本局 KDA","历史平均 KDA","历史胜率","历史补刀/分钟","样本场数","KDA排名","胜率排名","补刀排名")
+        widths=(62,150,100,70,75,95,80,100,75,75,75,75)
         self.tree=ttk.Treeview(self.frame,columns=cols,show="headings",height=12)
         for c,label,width in zip(cols,labels,widths):
             self.tree.heading(c,text=label)
@@ -112,9 +112,14 @@ class HistoryPanel:
             side={100:"蓝方",200:"红方"}.get(p["team_id"],"—")
             name=(p["riot_id"] or p["puuid"][:12]) + (("#"+p["tag_line"]) if p["tag_line"] else "")
             h=p["history"]
+            ranks=h.get("relative_ranks",{})
+            def rank_text(metric):
+                value=ranks.get(metric)
+                return f'{value["rank"]}/{value["out_of"]}' if value else "—"
             values=(side,name,p["champion"],p["position"],self.cell(p["current"]["kda"]),
                     self.cell(h["kda_average"]),self.cell(h["win_rate"]) if h["win_rate"] is None else f'{h["win_rate"]:.1f}%',
-                    self.cell(h["cs_per_min_average"]),h["sample_count"])
+                    self.cell(h["cs_per_min_average"]),h["sample_count"],
+                    rank_text("kda_average"),rank_text("win_rate"),rank_text("cs_per_min_average"))
             self.tree.insert("","end",iid=p["puuid"],values=values)
         a=result["anchor"]
         self.meta.set(f"版本 {a['game_version']}   队列 {a['queue_id']}   同版本/队列历史比赛 {result['eligible_history_match_count']}")
