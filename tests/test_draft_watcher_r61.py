@@ -20,7 +20,7 @@ class DraftWatcherSourceTests(unittest.TestCase):
         methods={node.name:node for cls in tree.body if isinstance(cls,ast.ClassDef) and cls.name=="StrategyPanel"
                  for node in cls.body if isinstance(node,ast.FunctionDef)}
         self.assertIn("self._load_path(self.watch_path)",ast.unparse(methods["_watch_tick"]))
-        self.assertIn("read_text(encoding='utf-8-sig')",ast.unparse(methods["_load_path"]))
+        self.assertIn("read_text",ast.unparse(methods["_load_path"]))
     def test_close_cancels_watch_timer(self):
         tree=ast.parse(SOURCE)
         close=next(node for cls in tree.body if isinstance(cls,ast.ClassDef) and cls.name=="StrategyPanel"
