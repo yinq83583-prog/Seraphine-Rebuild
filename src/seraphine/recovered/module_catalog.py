@@ -15,6 +15,9 @@ _MODULE_FILES = {
     "app.lol.prediction": "app_lol_prediction.pyc.gz.b64",
     "app.components.analysis_bar": "app_components_analysis_bar.pyc.gz.b64",
     "app.components.analysis_overlay": "app_components_analysis_overlay.pyc.gz.b64",
+}
+
+_EXTERNAL_MODULE_FILES = {
     "app.lol.match_report": "app_lol_match_report.pyc",
     "app.lol.champions": "app_lol_champions.pyc",
     "app.lol.champion_info": "app_lol_champion_info.pyc",
@@ -32,15 +35,19 @@ def original_module_pyc_bytes(
     recovery_dir: str | Path | None = None,
 ) -> bytes:
     """Decode one exact original pyc archive member from its gzip/base64 envelope."""
-    try:
-        filename = _MODULE_FILES[module_name]
-    except KeyError as exc:
-        raise KeyError(f"No embedded R17 module registered: {module_name}") from exc
+    filename = _MODULE_FILES.get(module_name) or _EXTERNAL_MODULE_FILES.get(module_name)
+    if filename is None:
+        raise KeyError(f"No embedded or external R17 module registered: {module_name}")
     if recovery_dir is None:
         repo_root = Path(__file__).resolve().parents[3]
         recovery_dir = repo_root / "recovery-input"
     path = Path(recovery_dir) / filename
     if path.suffix == ".pyc":
+        if not path.is_file():
+            raise FileNotFoundError(
+                f"Original module {module_name} is not yet installed: {path}. "
+                "Extract it from the R36 recovery kit first."
+            )
         return path.read_bytes()
     return decode_embedded_pyc(path)
 
