@@ -14,6 +14,8 @@ on:
       - 'tests/test_live_client_r52.py'
       - 'tests/test_history_review_r53.py'
       - 'tests/test_static_catalog_r55.py'
+      - 'tests/test_strategy_analysis_r56.py'
+      - 'src/seraphine/recovered/strategy_analysis.py'
       - 'src/seraphine/static_catalog.py'
       - 'src/seraphine/static_catalog_panel.py'
       - 'README_R55.md'
@@ -38,6 +40,8 @@ jobs:
           python -m unittest discover -s tests -p 'test_history_review_r53.py' -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m unittest discover -s tests -p 'test_static_catalog_r55.py' -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p 'test_strategy_analysis_r56.py' -v
       - name: Build single file desktop
         shell: pwsh
         run: |
