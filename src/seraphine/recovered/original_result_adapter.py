@@ -7,6 +7,7 @@ original module.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from functools import wraps
 from typing import Any
 
 TIER_ORDER = {"上等马": 0, "中等马": 1, "下等马": 2}
@@ -110,11 +111,9 @@ def install_on_analysis_module(module: Any) -> dict[str, bool]:
             continue
 
         def make_wrapper(function: Any):
+            @wraps(function)
             def wrapped(*args: Any, **kwargs: Any) -> Any:
                 return sort_original_analysis_result(function(*args, **kwargs))
-            wrapped.__name__ = getattr(function, "__name__", "wrapped")
-            wrapped.__doc__ = getattr(function, "__doc__", None)
-            wrapped.__wrapped__ = function
             wrapped.__seraphine_kda_ordering__ = True
             return wrapped
 
