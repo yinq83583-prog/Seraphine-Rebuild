@@ -16,6 +16,8 @@ class LivePanel:
         self._after = None
         self._messagebox = messagebox
         self._filedialog = filedialog
+        self._overlay = None
+        self._selected = None
 
         self.connection = tk.StringVar(value="未连接 · 仅在明确点击连接后访问本机")
         self.info = tk.StringVar(value="对局时间 —   地图 —   模式 —")
@@ -28,7 +30,8 @@ class LivePanel:
         self.stop_button = ttk.Button(actions, text="停止刷新", command=self.stop, state="disabled")
         self.cert_button = ttk.Button(actions, text="选择 Riot 根证书", command=self.choose_certificate)
         self.compat_button = ttk.Checkbutton(actions, text="本机自签证书兼容模式", variable=self.compat)
-        for btn in (self.start_button, self.stop_button, self.cert_button, self.compat_button):
+        self.overlay_button = ttk.Button(actions, text="迷你悬浮窗", command=self.toggle_overlay)
+        for btn in (self.start_button, self.stop_button, self.cert_button, self.compat_button, self.overlay_button):
             btn.pack(side="left", padx=(0, 6))
         ttk.Label(self.frame, textvariable=self.cert_label, style="Muted.TLabel").pack(anchor="w")
         ttk.Label(self.frame, textvariable=self.connection, wraplength=840).pack(anchor="w", pady=(8, 5))
@@ -53,6 +56,9 @@ class LivePanel:
         table.columnconfigure(0, weight=1)
         table.rowconfigure(0, weight=1)
         self.tree.tag_configure("active", background="#365c70", foreground="#ffffff")
+        self.tree.bind("<<TreeviewSelect>>", self._selection_changed)
+        self.detail = tk.StringVar(value="选择玩家查看本局详细数据。")
+        ttk.Label(self.frame, textvariable=self.detail, wraplength=840).pack(anchor="w", pady=(8,0))
         ttk.Label(self.frame, text="本局实时战绩与离线历史分析分开显示；缺失项为 —。未启用实时策略、装备推荐或历史段位。",
                   style="Muted.TLabel", wraplength=840).pack(anchor="w", pady=(8,0))
         self._after = self.frame.after(150, self._tick)
@@ -106,10 +112,58 @@ class LivePanel:
     def _clear(self):
         self.tree.delete(*self.tree.get_children())
         self.info.set("对局时间 —   地图 —   模式 —")
+        self.detail.set("选择玩家查看本局详细数据。")
+        self._selected = None
 
     @staticmethod
     def _cell(value):
         return "—" if value is None or value == "" else str(value)
+
+    def _selection_changed(self, _event=None):
+        selected = self.tree.selection()
+        if not selected:
+            return
+        values = self.tree.item(selected[0], "values")
+        if not values:
+            return
+        row = dict(zip(self.columns, values))
+        self._selected = row
+        kda = f"{row.get('kills', '—')}/{row.get('deaths', '—')}/{row.get('assists', '—')}"
+        self.detail.set(f"玩家：{row.get('name', '—')}  ·  英雄：{row.get('champion', '—')}  ·  分路：{row.get('position', '—')}  ·  K/D/A：{kda}  ·  补刀：{row.get('creep_score', '—')}")
+        self._update_overlay()
+
+    def toggle_overlay(self):
+        if self._overlay is not None and self._overlay.winfo_exists():
+            self._overlay.destroy()
+            self._overlay = None
+            return
+        import tkinter as tk
+        self._overlay = tk.Toplevel(self.frame)
+        self._overlay.title("Seraphine · 迷你实时信息")
+        self._overlay.geometry("330x190+80+80")
+        self._overlay.attributes("-topmost", True)
+        self._overlay.configure(background="#172536")
+        self._overlay.protocol("WM_DELETE_WINDOW", self._close_overlay)
+        self._overlay_text = tk.StringVar(value="等待选择玩家或本局实时数据。")
+        tk.Label(self._overlay, textvariable=self._overlay_text, justify="left", anchor="nw",
+                 background="#172536", foreground="#edf4fb", font=("Microsoft YaHei UI", 10),
+                 padx=14, pady=14, wraplength=300).pack(fill="both", expand=True)
+        self._update_overlay()
+
+    def _close_overlay(self):
+        if self._overlay is not None and self._overlay.winfo_exists():
+            self._overlay.destroy()
+        self._overlay = None
+
+    def _update_overlay(self):
+        if self._overlay is None or not self._overlay.winfo_exists():
+            return
+        row = self._selected or {}
+        self._overlay_text.set(
+            f"玩家：{row.get('name', '—')}\\n英雄：{row.get('champion', '—')}\\n分路：{row.get('position', '—')}\\n"
+            f"K/D/A：{row.get('kills', '—')}/{row.get('deaths', '—')}/{row.get('assists', '—')}\\n"
+            f"补刀：{row.get('creep_score', '—')}  ·  视野：{row.get('ward_score', '—')}\\n"
+            "仅显示本局实时接口数据；不包含历史优劣势或装备建议。")
 
     def _render(self, snapshot):
         seconds = int(snapshot["game_time"])
@@ -153,9 +207,13 @@ class LivePanel:
         self._clear()
         self._set_buttons()
         self.connection.set("已停止连接 · 实时数据已清空")
+        self.detail.set("选择玩家查看本局详细数据。")
+        self._selected = None
+        self._update_overlay()
 
     def close(self):
         self._closed = True
         self.poller.stop()
+        self._close_overlay()
         if self._after is not None:
             self.frame.after_cancel(self._after)
