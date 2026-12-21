@@ -18,10 +18,15 @@ class StrategyPanel:
         self.after_id=None
         self.payload=None
         self.on_analysis=on_analysis
+        self.watch_path=None
+        self.watch_mtime=None
+        self.watch_after_id=None
         self.status=tk.StringVar(value="导入包含 lane_pairs、team、patch 的分析 JSON。缺失数据会显示“数据不足”，不会根据英雄名字猜测克制或出装。")
         bar=ttk.Frame(self.frame); bar.pack(fill="x",pady=(0,8))
         self.load_button=ttk.Button(bar,text="导入阵容分析数据",command=self.choose)
         self.load_button.pack(side="left")
+        self.watch_button=ttk.Button(bar,text="监听阵容文件",command=self.toggle_watch)
+        self.watch_button.pack(side="left",padx=8)
         self.export_button=ttk.Button(bar,text="导出分析",command=self.export,state="disabled")
         self.export_button.pack(side="left",padx=8)
         self.patch=tk.StringVar(value="数据版本：未指定")
@@ -38,13 +43,51 @@ class StrategyPanel:
 
     def choose(self):
         path=filedialog.askopenfilename(title="选择阵容策略 JSON",filetypes=[("JSON","*.json")])
-        if not path or self.busy:return
+        if path:
+            self._load_path(Path(path))
+
+    def toggle_watch(self):
+        if self.watch_path is not None:
+            self.watch_path=None
+            self.watch_mtime=None
+            if self.watch_after_id is not None:
+                self.frame.after_cancel(self.watch_after_id)
+                self.watch_after_id=None
+            self.watch_button.configure(text="监听阵容文件")
+            self.status.set("已停止监听阵容文件。")
+            return
+        path=filedialog.askopenfilename(title="选择持续更新的阵容 JSON 文件",filetypes=[("JSON","*.json")])
+        if not path:return
+        self.watch_path=Path(path)
+        try:self.watch_mtime=self.watch_path.stat().st_mtime_ns
+        except OSError:self.watch_mtime=None
+        self.watch_button.configure(text="停止监听")
+        self.status.set("正在监听："+self.watch_path.name+"（检测到文件更新后自动重新分析）")
+        self._load_path(self.watch_path)
+        self._watch_tick()
+
+    def _watch_tick(self):
+        if self.closed or self.watch_path is None:return
+        try:
+            current=self.watch_path.stat().st_mtime_ns
+            if self.watch_mtime is not None and current!=self.watch_mtime:
+                self.watch_mtime=current
+                self.status.set("检测到阵容文件更新，正在重新分析…")
+                self._load_path(self.watch_path)
+            elif self.watch_mtime is None:
+                self.watch_mtime=current
+        except OSError:
+            self.status.set("监听文件暂时不可访问；恢复后将继续检测。")
+        self.watch_after_id=self.frame.after(700,self._watch_tick)
+
+    def _load_path(self,path):
+        if self.busy:return
         self.busy=True
         self.load_button.configure(state="disabled")
         self.status.set("正在校验输入数据…")
         def worker():
             try:
-                doc=json.loads(Path(path).read_text(encoding="utf-8-sig"))
+                doc=json.loads(path.read_text(encoding="utf-8-sig"))
                 if not isinstance(doc,dict): raise ValueError("顶层必须是 JSON 对象。")
                 lane_pairs=doc.get("lane_pairs",[])
                 team=doc.get("team",[])
@@ -148,3 +191,4 @@ class StrategyPanel:
     def close(self):
         self.closed=True
         if self.after_id is not None:self.frame.after_cancel(self.after_id)
+        if self.watch_after_id is not None:self.frame.after_cancel(self.watch_after_id)
