@@ -10,6 +10,7 @@ from .live_client import normalize_snapshot
 from .live_panel import LivePanel
 from .history_panel import HistoryPanel
 from .static_catalog_panel import StaticCatalogPanel
+from .strategy_panel import StrategyPanel
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Seraphine 对局分析工作台")
@@ -49,7 +50,7 @@ def launch(smoke_output=None):
     import tkinter as tk
     from tkinter import ttk, filedialog, messagebox
     root = tk.Tk()
-    root.title("Seraphine · 对局分析工作台 R55")
+    root.title("Seraphine · 对局分析工作台 R56")
     root.geometry("1180x720")
     root.minsize(940, 570)
     bg, panel, fg, muted, accent = "#101926", "#1c2a3b", "#e8f0fa", "#a5b6ca", "#79cad8"
@@ -181,6 +182,8 @@ def launch(smoke_output=None):
     tab.add(history.frame, text="赛后复盘")
     catalog = StaticCatalogPanel(tab)
     tab.add(catalog.frame, text="英雄与装备库")
+    strategy = StrategyPanel(tab)
+    tab.add(strategy.frame, text="阵容策略分析")
     ttk.Label(shell,textvariable=note,style="Muted.TLabel",wraplength=870).pack(anchor="w")
     ttk.Label(shell,textvariable=status,wraplength=870).pack(anchor="w",pady=(7,0))
     root.after(120,poll)
@@ -188,6 +191,7 @@ def launch(smoke_output=None):
         live.close()
         history.close()
         catalog.close()
+        strategy.close()
         root.destroy()
     root.protocol("WM_DELETE_WINDOW", close)
     if smoke_output is not None:
