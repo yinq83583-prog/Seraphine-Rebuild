@@ -61,6 +61,8 @@ class StrategyPanel:
                         live_item_dataset=doc.get("item_dataset"),
                         expected_patch=doc.get("patch"),
                         enemy_threat_tags=doc.get("enemy_threat_tags",[]))
+                    team=doc["ally_roster"]
+                result["team"]=team
                 self.events.put((True,(doc,result)))
             except Exception as exc:self.events.put((False,f"{type(exc).__name__}: {exc}"))
         threading.Thread(target=worker,daemon=True).start()
