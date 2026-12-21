@@ -139,7 +139,17 @@ class HistoryPanel:
                 parts.append(f'{m["enemy_champion"]}：{m["win_rate"]:.1f}%（{m["games"]} 场，{reliability}）')
         matchup_text="；".join(parts) or "暂无可验证的同分路对手样本"
         item_text="、".join(f'ID {i["item_id"]}（{i["appearances"]} 次）' for i in items[:5]) or "暂无同英雄装备样本"
-        self.detail.set(f'历史分路：{matchup_text}\n同英雄装备样本：{item_text}。装备 ID 仅为历史记录，不是当前版本出装推荐。')
+        profile=history.get("performance_profile",{})
+        strengths="、".join(profile.get("strengths",[])) or "暂无可确认优势"
+        weaknesses="、".join(profile.get("weaknesses",[])) or "暂无可确认弱项"
+        plans="；".join(profile.get("response_plan",[])) or "继续积累同版本样本"
+        confidence="样本达到分析门槛" if profile.get("confidence")=="sample_based" else "样本不足"
+        self.detail.set(
+            f'【个人表现】{confidence}（{history.get("sample_count",0)} 场）\n'
+            f'优势：{strengths}\n弱项：{weaknesses}\n应对建议：{plans}\n'
+            f'【历史分路】{matchup_text}\n'
+            f'【同英雄装备样本】{item_text}。装备 ID 仅为历史记录，不是当前版本出装推荐。'
+        )
     def close(self):
         self.closed=True
         if self.after_id is not None:
