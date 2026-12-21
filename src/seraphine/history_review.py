@@ -166,6 +166,34 @@ def _performance_profile(sample_count, kda_average, win_rate, cs_per_min_average
         "notice": "仅为历史统计描述，不代表英雄克制或单局结果预测。",
     }
 
+def _recent_trend(samples):
+    """Compare last five games with the prior five; requires ten dated samples."""
+    dated = [(m.get("game_creation"), p, m) for p, m in samples if m.get("game_creation") is not None]
+    dated.sort(key=lambda row: row[0])
+    if len(dated) < 10:
+        return {"confidence": "low_sample", "sample_count": len(dated), "notice": "至少需要 10 场带时间戳的同版本、同队列比赛。", "metrics": {}}
+    def summarize(rows):
+        kdas = [_ratio(p["stats"]["kills"], p["stats"]["deaths"], p["stats"]["assists"]) for _, p, _ in rows]
+        kdas = [v for v in kdas if v is not None]
+        wins = [p["win"] for _, p, _ in rows if p["win"] is not None]
+        cs = []
+        for _, p, m in rows:
+            a, b = p["stats"]["totalMinionsKilled"], p["stats"]["neutralMinionsKilled"]
+            if a is not None and b is not None and m["duration"] > 0:
+                cs.append((a + b) / (m["duration"] / 60))
+        return {"kda": round(sum(kdas) / len(kdas), 2) if kdas else None,
+                "win_rate": round(sum(wins) / len(wins) * 100, 1) if wins else None,
+                "cs_per_min": round(sum(cs) / len(cs), 2) if cs else None}
+    previous, recent = summarize(dated[-10:-5]), summarize(dated[-5:])
+    changes = {}
+    for key in ("kda", "win_rate", "cs_per_min"):
+        before, after = previous[key], recent[key]
+        changes[key] = round(after - before, 2) if before is not None and after is not None else None
+    return {"confidence": "comparative", "sample_count": len(dated),
+            "previous_five": previous, "recent_five": recent, "change": changes,
+            "notice": "最近 5 场与此前 5 场比较；仅描述变化，不代表因果关系。"}
+
+
 def review_match(anchor_value: Any, history_value: Any) -> dict:
     """Review all ten anchor participants against same-patch/same-queue history."""
     anchor = _match_doc(anchor_value)
@@ -247,6 +275,7 @@ def review_match(anchor_value: Any, history_value: Any) -> dict:
                 "champion_samples": dict(sorted(champion_counts.items(), key=lambda kv: (-kv[1], kv[0]))[:5]),
                 "same_lane_matchups": matchup_samples[:8],
                 "performance_profile": _performance_profile(len(samples), round(sum(valid_kdas) / len(valid_kdas), 2) if valid_kdas else None, round(sum(wins) / len(wins) * 100, 1) if wins else None, round(sum(cs_rates) / len(cs_rates), 2) if cs_rates else None),
+                "recent_trend": _recent_trend([(p, m) for m in eligible for p in m["participants"] if p["puuid"] == current["puuid"]]),
                 "same_champion_item_samples": [
                     {"item_id": item, "appearances": count}
                     for item, count in sorted(item_counts.items(), key=lambda kv: (-kv[1], kv[0]))[:6]
