@@ -1,4 +1,4 @@
-name: R54 Windows x64 desktop
+name: R55 Windows x64 desktop
 on:
   workflow_dispatch:
   push:
@@ -13,6 +13,9 @@ on:
       - 'tests/test_offline_desktop_r51.py'
       - 'tests/test_live_client_r52.py'
       - 'tests/test_history_review_r53.py'
+      - 'tests/test_static_catalog_r55.py'
+      - 'src/seraphine/static_catalog.py'
+      - 'src/seraphine/static_catalog_panel.py'
       - 'README_R54.md'
       - '.github/workflows/r53-desktop.yml'
 jobs:
@@ -24,7 +27,7 @@ jobs:
         with:
           python-version: '3.12'
           architecture: x64
-      - name: R51 R52 R53 R54 regression tests
+      - name: R51 R52 R53 R55 regression tests
         shell: pwsh
         run: |
           $env:PYTHONPATH = "src"
@@ -33,11 +36,13 @@ jobs:
           python -m unittest discover -s tests -p 'test_live_client_r52.py' -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m unittest discover -s tests -p 'test_history_review_r53.py' -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p 'test_static_catalog_r55.py' -v
       - name: Build single file desktop
         shell: pwsh
         run: |
           python -m pip install pyinstaller==6.12.0
-          python -m PyInstaller --noconfirm --clean --onefile --windowed --paths src --name Seraphine_R54 desktop_entry.py
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --paths src --name Seraphine_R55 desktop_entry.py
       - name: Frozen GUI creation smoke test
         shell: pwsh
         run: |
@@ -45,9 +50,9 @@ jobs:
           if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "GUI smoke timed out" }
           if ($p.ExitCode -ne 0 -or -not (Test-Path gui-output.json)) { throw "GUI failed" }
           $gui = Get-Content gui-output.json -Raw | ConvertFrom-Json
-          if ($gui.gui_smoke -ne $true -or $gui.tabs -ne 5 -or $gui.live_connected -ne $false) { throw "Wrong GUI output" }
+          if ($gui.gui_smoke -ne $true -or $gui.tabs -ne 6 -or $gui.live_connected -ne $false) { throw "Wrong GUI output" }
       - uses: actions/upload-artifact@v4
         with:
-          name: Seraphine_R54_Windows_x64
+          name: Seraphine_R55_Windows_x64
           path: dist/Seraphine_R54.exe
           if-no-files-found: error
