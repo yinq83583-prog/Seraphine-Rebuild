@@ -164,6 +164,20 @@ class HistoryReviewTests(unittest.TestCase):
         self.assertEqual(trend["confidence"],"low_sample")
         self.assertEqual(trend["metrics"],{})
 
+    def test_five_lane_comparison_and_champion_proficiency_are_separate(self):
+        anchor=match("anchor")
+        history=[match(f"lane-{i}",champion="Ahri" if i%2 else "Lux",kills=8,deaths=2,assists=4) for i in range(5)]
+        result=review_match(anchor,history)
+        lanes=result["lane_comparison"]
+        self.assertEqual([row["lane"] for row in lanes],["TOP","JUNGLE","MIDDLE","BOTTOM","UTILITY"])
+        middle=next(row for row in lanes if row["lane"]=="MIDDLE")
+        self.assertIsNotNone(middle["blue"])
+        self.assertIsNotNone(middle["red"])
+        profile=result["players"][0]["history"]["champion_proficiency"]
+        self.assertTrue(profile)
+        self.assertIn(profile[0]["champion"],("Ahri","Lux"))
+        self.assertIn(profile[0]["confidence"],("low_sample","sample_based"))
+
     def test_champion_sample_distribution(self):
         anchor=match("anchor")
         h1=match("h1",champion="Ahri")
