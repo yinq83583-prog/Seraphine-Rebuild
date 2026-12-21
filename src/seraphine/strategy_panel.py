@@ -140,8 +140,8 @@ class StrategyPanel:
         self._lcu_tick()
 
     def _lcu_tick(self):
-        if self.closed or not self.lcu_connected or self.lcu_busy:return
-        self.lcu_busy=True
+        if self.closed or not self.lcu_connected:return
+        if self.lcu_busy:\n            self.lcu_after_id=self.frame.after(1800,self._lcu_tick)\n            return\n        self.lcu_busy=True
         def worker():
             try:
                 data=self.lcu_client.champion_select()
