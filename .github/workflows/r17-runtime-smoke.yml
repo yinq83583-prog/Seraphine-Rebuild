@@ -40,4 +40,4 @@ jobs:
         run: python -m compileall -q src/seraphine/recovered tests
 
       - name: Test runtime facade and original bytecode loader
-        run: python -m pytest -q tests/test_runtime.py tests/test_module_loader.py tests/test_unified_match_payload.py tests/test_match_report_bridge.py
+        run: python -m pytest -q tests/test_runtime.py tests/test_module_loader.py tests/test_unified_match_payload.py tests/test_match_report_bridge.py tests/test_module_catalog.py
