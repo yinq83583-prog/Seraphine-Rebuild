@@ -56,3 +56,45 @@ def test_embedded_payload_decodes_to_python312_pyc():
     pyc = decode_embedded_pyc(encoded)
     assert pyc[:4] == bytes.fromhex("cb0d0d0a")
     assert len(pyc) > 20_000
+
+
+@pytest.mark.skipif(
+    importlib.util.MAGIC_NUMBER != bytes.fromhex("cb0d0d0a"),
+    reason="R17 frozen bytecode is Python 3.12 only",
+)
+def test_original_analyze_team_runs_and_adapter_sorts_horse_tiers_by_kda():
+    encoded = ROOT / "recovery-input" / "app_lol_analysis.pyc.gz.b64"
+    module = load_original_analysis(encoded, patch_ordering=True)
+
+    def summoner(puuid, name, kills, deaths, assists):
+        return {
+            "puuid": puuid,
+            "name": name,
+            "selectedPosition": "TOP",
+            "championId": 1,
+            "rankInfo": {},
+            "gamesInfo": [{
+                "queueId": 420,
+                "remake": False,
+                "kills": kills,
+                "deaths": deaths,
+                "assists": assists,
+                "win": True,
+                "championId": 1,
+            }],
+        }
+
+    # KDA = (kills + assists) / max(deaths, 1).
+    players = module.analyzeTeam([
+        summoner("low", "Low", 1, 2, 1),       # 1.0 -> 下等马
+        summoner("mid", "Mid", 3, 2, 2),       # 2.5 -> 中等马
+        summoner("top", "Top", 8, 2, 2),       # 5.0 -> 上等马
+    ])
+
+    assert [p["name"] for p in players] == ["Top", "Mid", "Low"]
+    assert [p["label"] for p in players] == [
+        module.LABEL_TOP, module.LABEL_MID, module.LABEL_LOW
+    ]
+    assert [p["kda"] for p in players] == [5.0, 2.5, 1.0]
+    assert module.analyze.__wrapped__ is not None
+    assert module.analyzeTeam.__wrapped__ is not None
