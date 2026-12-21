@@ -174,7 +174,13 @@ class StrategyPanel:
 
     def poll(self):
         if self.closed:return
-        try:\n            lcu_ok,lcu_value=self.lcu_events.get_nowait()\n            self.lcu_busy=False\n            if lcu_ok:self._render_lcu(lcu_value)\n            else:self.lcu_status.set("游戏选人：未连接 · "+str(lcu_value))\n        except queue.Empty:pass\n        try:ok,value=self.events.get_nowait()
+        try:
+            lcu_ok,lcu_value=self.lcu_events.get_nowait()
+            self.lcu_busy=False
+            if lcu_ok:self._render_lcu(lcu_value)
+            else:self.lcu_status.set("游戏选人：未连接 · "+str(lcu_value))
+        except queue.Empty:pass
+        try:ok,value=self.events.get_nowait()
         except queue.Empty:pass
         else:
             self.busy=False
