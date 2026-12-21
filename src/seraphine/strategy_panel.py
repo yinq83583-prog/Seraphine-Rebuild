@@ -120,6 +120,12 @@ class StrategyPanel:
                         expected_patch=doc.get("patch"),
                         enemy_threat_tags=doc.get("enemy_threat_tags",[]))
                     analysis_team=team
+                result["opponents"]=doc.get("enemy_roster",[]) if "ally_roster" in doc else [x[1] for x in lane_pairs if isinstance(x,list) and len(x)==2]
+                if "ally_roster" not in doc:
+                    pairs=[x for x in lane_pairs if isinstance(x,list) and len(x)==2]
+                    for row,pair in zip(result["lane_matchups"],pairs):
+                        row["lane"]=pair[0].get("position") or pair[0].get("role") or "未知"
+                    result["lane_players"]=[x[0] for x in pairs]
                 result["team"]=analysis_team
                 self.events.put((True,(doc,result)))
             except Exception as exc:self.events.put((False,f"{type(exc).__name__}: {exc}"))
@@ -193,6 +199,7 @@ class StrategyPanel:
             try:
                 result=build_draft_strategy_payload(ally,enemy)
                 result["team"]=ally
+                result["opponents"]=enemy
                 self.payload=result
                 self.text.configure(state="normal")
                 self.text.delete("1.0","end")

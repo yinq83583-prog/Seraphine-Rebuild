@@ -69,14 +69,14 @@ def launch(smoke_output=None):
     style.configure("Treeview.Heading", background="#eeeeee", foreground=fg, relief="flat",
                     font=("Microsoft YaHei UI", 10, "bold"))
     style.map("Treeview", background=[("selected", "#dceaf4")], foreground=[("selected", "#202020")])
-    shell = ttk.Frame(root, padding=22)
+    rail=tk.Frame(root,bg="#090909",width=60)
+    rail.pack(side="left",fill="y")
+    shell = ttk.Frame(root, padding=10)
     shell.pack(fill="both", expand=True)
-    ttk.Label(shell, text="对局分析", style="Title.TLabel").pack(anchor="w")
-    ttk.Label(shell, text="R17 原版五路总览 · R68 数据分析", style="Muted.TLabel").pack(anchor="w", pady=(3,10))
     opening_info = tk.StringVar(value="开局分析摘要：导入阵容数据后，这里同步显示分路结论、阵容协同与发力阶段。")
     live_panel_ref = {"panel": None}
-    ttk.Label(shell, textvariable=opening_info, wraplength=900, justify="left").pack(anchor="w", pady=(0,10))
     def update_opening_info(payload):
+        dashboard.strategy(payload)
         lanes = payload.get("lane_matchups", [])
         lane_text = "；".join(f"{x.get('lane', '分路')} {x.get('ally', '我方')} vs {x.get('enemy', '对手')}：{x.get('verdict', '数据不足')}" for x in lanes[:5]) or "分路数据不足"
         team = payload.get("team", [])
@@ -91,7 +91,7 @@ def launch(smoke_output=None):
         if live_panel_ref["panel"] is not None:
             live_panel_ref["panel"].set_strategy_summary(payload)
     toolbar = ttk.Frame(shell)
-    toolbar.pack(fill="x")
+
     state = {"doc": None, "busy": False}
     events = queue.Queue()
     status = tk.StringVar(value="未导入数据。请选择分析结果，或使用 R17 原始引擎分析本地对局。")
@@ -109,6 +109,7 @@ def launch(smoke_output=None):
         state["doc"] = doc
         source.set("数据来源：" + doc["origin"])
         dashboard.set_document(doc)
+        tab.select(0)
         for side, tree in trees.items():
             tree.delete(*tree.get_children())
             for p in doc["teams"][side]:
@@ -177,8 +178,8 @@ def launch(smoke_output=None):
     import_button.pack(side="left")
     analyze_button.pack(side="left",padx=8)
     export_button.pack(side="right")
-    ttk.Label(shell,textvariable=source,style="Muted.TLabel").pack(anchor="w",pady=(15,4))
-    tab = ttk.Notebook(shell)
+    style.layout("Side.TNotebook.Tab", [])
+    tab = ttk.Notebook(shell,style="Side.TNotebook")
     tab.pack(fill="both",expand=True,pady=(4,10))
     dashboard = R17Dashboard(tab, on_import=select_result, on_analyze=select_roster,
                              on_detail=lambda: tab.select(lanes_frame),
@@ -209,8 +210,33 @@ def launch(smoke_output=None):
     tab.add(catalog.frame, text="英雄与装备库")
     strategy = StrategyPanel(tab, on_analysis=update_opening_info)
     tab.add(strategy.frame, text="阵容策略分析")
-    ttk.Label(shell,textvariable=note,style="Muted.TLabel",wraplength=870).pack(anchor="w")
-    ttk.Label(shell,textvariable=status,wraplength=870).pack(anchor="w",pady=(7,0))
+    def select_history(uid):
+        tab.select(history.frame)
+        if uid and history.tree.exists(uid):
+            history.tree.selection_set(uid)
+            history.tree.see(uid)
+            root.after_idle(history.show_player_detail)
+    dashboard.select_history=select_history
+    history.on_result=dashboard.review
+    tk.Label(rail,text="S",font=("Segoe UI",19,"bold"),fg="#a28afa",bg="#090909").pack(pady=12)
+    nav=[]
+    for index,title in enumerate(("总览","我方","敌方","分路","实时","复盘","图鉴","策略")):
+        b=tk.Button(rail,text=title,command=lambda i=index:tab.select(i),font=("Microsoft YaHei UI",10),
+            bg="#090909",fg="#ddd",activebackground="#333",activeforeground="white",relief="flat",bd=0,padx=13,pady=12)
+        b.pack(fill="x")
+        nav.append(b)
+    tk.Button(rail,text="导出",command=save,bg="#090909",fg="#ddd",relief="flat").pack(side="bottom",pady=15)
+    def changed(event=None):
+        selected=tab.index("current")
+        for i,b in enumerate(nav):
+            b.configure(bg="#123e41" if selected==i else "#090909",fg="#51d4dc" if selected==i else "#ddd")
+        if selected in (1,2,3):
+            toolbar.pack(before=tab,fill="x")
+        else:
+            toolbar.pack_forget()
+    tab.bind("<<NotebookTabChanged>>",changed)
+    changed()
+    ttk.Label(shell,textvariable=status,style="Muted.TLabel",wraplength=980).pack(anchor="w")
     root.after(120,poll)
     def close():
         live.close()
@@ -221,6 +247,15 @@ def launch(smoke_output=None):
     root.protocol("WM_DELETE_WINDOW", close)
     if smoke_output is not None:
         def complete_smoke():
+            root.update_idletasks()
+            assert dashboard.cols[0].winfo_width()>85
+            for i in range(8):
+                tab.select(i)
+                root.update_idletasks()
+                assert tab.index("current")==i
+            tab.select(0)
+            dashboard.buttons[1].invoke()
+            dashboard.buttons[0].invoke()
             root.update_idletasks()
             export_json({"gui_smoke": True, "tabs": len(tab.tabs()),
                          "live_connected": False, "window": root.title()}, smoke_output)

@@ -133,6 +133,8 @@ class HistoryPanel:
         for lane_row in lane_rows:
             lane_bits.append(f'{lane_names.get(lane_row["lane"],lane_row["lane"])}：{lane_row["verdict"]}（蓝 {lane_row["blue"]["sample_count"] if lane_row["blue"] else 0} / 红 {lane_row["red"]["sample_count"] if lane_row["red"] else 0} 场）')
         self.lane_summary.set("五路独立历史比较  ·  "+"；".join(lane_bits))
+        if getattr(self,"on_result",None):
+            self.on_result(result)
         self.status.set(f"复盘完成：{len(players)} 名玩家；五路独立统计；每名玩家仅统计精确 PUUID 匹配到的历史场次。")
 
     def show_player_detail(self,event=None):
