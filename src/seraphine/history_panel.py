@@ -149,9 +149,18 @@ class HistoryPanel:
         weaknesses="、".join(profile.get("weaknesses",[])) or "暂无可确认弱项"
         plans="；".join(profile.get("response_plan",[])) or "继续积累同版本样本"
         confidence="样本达到分析门槛" if profile.get("confidence")=="sample_based" else "样本不足"
+        trend=history.get("recent_trend",{})
+        if trend.get("confidence")=="comparative":
+            before=trend["previous_five"]; recent=trend["recent_five"]; delta=trend["change"]
+            trend_text=(f'最近5场 KDA {self.cell(recent.get("kda"))}（变化 {self.cell(delta.get("kda"))}），'
+                        f'胜率 {self.cell(recent.get("win_rate"))}%（变化 {self.cell(delta.get("win_rate"))} 个百分点），'
+                        f'补刀/分钟 {self.cell(recent.get("cs_per_min"))}（变化 {self.cell(delta.get("cs_per_min"))}）。')
+        else:
+            trend_text=trend.get("notice","近期趋势样本不足。")
         self.detail.set(
             f'【个人表现】{confidence}（{history.get("sample_count",0)} 场）\n'
             f'优势：{strengths}\n弱项：{weaknesses}\n应对建议：{plans}\n'
+            f'【近期状态】{trend_text}\n'
             f'【历史分路】{matchup_text}\n'
             f'【同英雄装备样本】{item_text}。装备 ID 仅为历史记录，不是当前版本出装推荐。'
         )
