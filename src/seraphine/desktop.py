@@ -11,6 +11,7 @@ from .live_panel import LivePanel
 from .history_panel import HistoryPanel
 from .static_catalog_panel import StaticCatalogPanel
 from .strategy_panel import StrategyPanel
+from .recovered.team_synergy import analyze_team_synergy, phase_curve
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Seraphine 对局分析工作台")
@@ -50,7 +51,7 @@ def launch(smoke_output=None):
     import tkinter as tk
     from tkinter import ttk, filedialog, messagebox
     root = tk.Tk()
-    root.title("Seraphine · 对局分析工作台 R56")
+    root.title("Seraphine · 对局分析工作台 R59")
     root.geometry("1180x720")
     root.minsize(940, 570)
     bg, panel, fg, muted, accent = "#101926", "#1c2a3b", "#e8f0fa", "#a5b6ca", "#79cad8"
@@ -70,7 +71,16 @@ def launch(smoke_output=None):
     shell = ttk.Frame(root, padding=22)
     shell.pack(fill="both", expand=True)
     ttk.Label(shell, text="对局分析", style="Title.TLabel").pack(anchor="w")
-    ttk.Label(shell, text="离线分析与实时战绩独立显示", style="Muted.TLabel").pack(anchor="w", pady=(3,18))
+    ttk.Label(shell, text="离线分析与实时战绩独立显示", style="Muted.TLabel").pack(anchor="w", pady=(3,10))
+    opening_info = tk.StringVar(value="开局分析摘要：导入阵容数据后，这里同步显示分路结论、阵容协同与发力阶段。")
+    ttk.Label(shell, textvariable=opening_info, wraplength=900, justify="left").pack(anchor="w", pady=(0,10))
+    def update_opening_info(payload):
+        lanes = payload.get("lane_matchups", [])
+        lane_text = "；".join(f"{x.get('lane', '分路')} {x.get('ally', '我方')} vs {x.get('enemy', '对手')}：{x.get('verdict', '数据不足')}" for x in lanes[:5]) or "分路数据不足"
+        team = payload.get("team", [])
+        synergy = analyze_team_synergy(team)
+        curve = phase_curve(team)
+        opening_info.set(f"开局分析摘要：{lane_text}。阵容协同覆盖 {synergy['coverage_percent']}%；发力峰值：{curve['peak_phase']}。具体样本、风险和打法请查看“阵容策略分析”。")
     toolbar = ttk.Frame(shell)
     toolbar.pack(fill="x")
     state = {"doc": None, "busy": False}
@@ -182,7 +192,7 @@ def launch(smoke_output=None):
     tab.add(history.frame, text="赛后复盘")
     catalog = StaticCatalogPanel(tab)
     tab.add(catalog.frame, text="英雄与装备库")
-    strategy = StrategyPanel(tab)
+    strategy = StrategyPanel(tab, on_analysis=update_opening_info)
     tab.add(strategy.frame, text="阵容策略分析")
     ttk.Label(shell,textvariable=note,style="Muted.TLabel",wraplength=870).pack(anchor="w")
     ttk.Label(shell,textvariable=status,wraplength=870).pack(anchor="w",pady=(7,0))
