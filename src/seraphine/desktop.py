@@ -1,4 +1,4 @@
-"""Independent, offline Seraphine analysis desktop. No bundled original assets."""
+"""Independent Seraphine analysis desktop with local live scoreboard. No bundled original assets."""
 from __future__ import annotations
 import argparse
 import json
@@ -6,14 +6,31 @@ import queue
 import threading
 from pathlib import Path
 from .offline_runtime import analyze_roster, export_json, import_analysis, read_json
+from .live_client import normalize_snapshot
+from .live_panel import LivePanel
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Seraphine 离线分析工作台")
+    parser = argparse.ArgumentParser(description="Seraphine 对局分析工作台")
     parser.add_argument("--import-result", type=Path)
     parser.add_argument("--roster", type=Path)
     parser.add_argument("--r17", type=Path)
     parser.add_argument("--export", type=Path)
+    parser.add_argument("--live-fixture", type=Path, help="解析明确标注的本地测试数据（无网络）")
+    parser.add_argument("--gui-smoke", action="store_true", help="启动界面并自动退出的构建测试")
     args = parser.parse_args(argv)
+    if args.gui_smoke:
+        if args.import_result or args.roster or args.r17 or args.live_fixture or not args.export:
+            parser.error("--gui-smoke 需要独立使用并指定 --export")
+        launch(smoke_output=args.export)
+        return 0
+    if args.live_fixture:
+        if args.import_result or args.roster or args.r17 or not args.export:
+            parser.error("--live-fixture 需要独立使用并指定 --export")
+        fixture = read_json(args.live_fixture)
+        doc = normalize_snapshot(fixture["players"], fixture["stats"], fixture["active_name"])
+        doc["source"] = "synthetic/offline fixture (not live)"
+        export_json(doc, args.export)
+        return 0
     if args.import_result or args.roster:
         if bool(args.import_result) == bool(args.roster) or (args.roster and not args.r17):
             parser.error("请选择一种输入；--roster 需要 --r17。")
@@ -26,11 +43,11 @@ def main(argv=None):
     launch()
     return 0
 
-def launch():
+def launch(smoke_output=None):
     import tkinter as tk
     from tkinter import ttk, filedialog, messagebox
     root = tk.Tk()
-    root.title("Seraphine · 离线分析工作台 R51")
+    root.title("Seraphine · 对局分析工作台 R52")
     root.geometry("1180x720")
     root.minsize(940, 570)
     bg, panel, fg, muted, accent = "#101926", "#1c2a3b", "#e8f0fa", "#a5b6ca", "#79cad8"
@@ -50,14 +67,14 @@ def launch():
     shell = ttk.Frame(root, padding=22)
     shell.pack(fill="both", expand=True)
     ttk.Label(shell, text="对局分析", style="Title.TLabel").pack(anchor="w")
-    ttk.Label(shell, text="离线工作台  ·  原始分析结果与玩家数据", style="Muted.TLabel").pack(anchor="w", pady=(3,18))
+    ttk.Label(shell, text="离线分析与实时战绩独立显示", style="Muted.TLabel").pack(anchor="w", pady=(3,18))
     toolbar = ttk.Frame(shell)
     toolbar.pack(fill="x")
     state = {"doc": None, "busy": False}
     events = queue.Queue()
     status = tk.StringVar(value="未导入数据。请选择分析结果，或使用 R17 原始引擎分析本地对局。")
     source = tk.StringVar(value="数据来源：无")
-    note = tk.StringVar(value="实时连接、当前版本推荐及原版教练建议尚未启用。")
+    note = tk.StringVar(value="离线分析：当前版本推荐及原版教练建议尚未启用。")
     trees = {}
     columns = ("name","champion","position","rank","tier","kda","score","win_rate","confidence")
     headings = ("玩家","英雄","位置","段位","分档","KDA","综合分","胜率（原值）","置信度")
@@ -78,7 +95,7 @@ def launch():
             lane.insert("", "end", values=[cell(row.get("positionName", row.get("position"))),
                                            cell(row.get("allyName")),cell(row.get("enemyName")),
                                            cell(row.get("verdict")),cell(row.get("diff"))])
-        note.set(doc["availability"]["note"])
+        note.set("离线分析：" + doc["availability"]["note"])
         status.set("已加载双方 10 名玩家。缺失数据用 — 标记。")
         export_button.configure(state="normal")
     def run_async(job):
@@ -150,15 +167,28 @@ def launch():
         tree.pack(fill="both",expand=True)
         trees[side]=tree
     lanes_frame=ttk.Frame(tab,padding=8)
-    tab.add(lanes_frame,text="分路结果")
+    tab.add(lanes_frame,text="离线分路结果")
     lane=ttk.Treeview(lanes_frame,columns=("position","ally","enemy","verdict","diff"),show="headings")
     for c,h in zip(("position","ally","enemy","verdict","diff"),("分路","我方","对方","判断","分差")):
         lane.heading(c,text=h)
         lane.column(c,width=150)
     lane.pack(fill="both",expand=True)
+    live = LivePanel(tab)
+    tab.add(live.frame, text="实时战绩")
     ttk.Label(shell,textvariable=note,style="Muted.TLabel",wraplength=870).pack(anchor="w")
     ttk.Label(shell,textvariable=status,wraplength=870).pack(anchor="w",pady=(7,0))
     root.after(120,poll)
+    def close():
+        live.close()
+        root.destroy()
+    root.protocol("WM_DELETE_WINDOW", close)
+    if smoke_output is not None:
+        def complete_smoke():
+            root.update_idletasks()
+            export_json({"gui_smoke": True, "tabs": len(tab.tabs()),
+                         "live_connected": False, "window": root.title()}, smoke_output)
+            close()
+        root.after(700, complete_smoke)
     root.mainloop()
 
 if __name__ == "__main__":
