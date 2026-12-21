@@ -1,4 +1,4 @@
-name: R56 Windows x64 desktop
+name: R57 Windows x64 desktop
 on:
   workflow_dispatch:
   push:
@@ -18,6 +18,9 @@ on:
       - 'README_R56.md'
       - 'src/seraphine/recovered/strategy_analysis.py'
       - 'src/seraphine/strategy_panel.py'
+      - 'src/seraphine/recovered/draft_strategy.py'
+      - 'tests/test_draft_strategy_r57.py'
+      - 'README_R57.md'
       - 'src/seraphine/static_catalog.py'
       - 'src/seraphine/static_catalog_panel.py'
       - 'README_R55.md'
@@ -31,7 +34,7 @@ jobs:
         with:
           python-version: '3.12'
           architecture: x64
-      - name: R51 R52 R53 R55 R56 regression tests
+      - name: R51 R52 R53 R55 R56 R57 regression tests
         shell: pwsh
         run: |
           $env:PYTHONPATH = "src"
@@ -44,21 +47,23 @@ jobs:
           python -m unittest discover -s tests -p 'test_static_catalog_r55.py' -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m unittest discover -s tests -p 'test_strategy_analysis_r56.py' -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p 'test_draft_strategy_r57.py' -v
       - name: Build single file desktop
         shell: pwsh
         run: |
           python -m pip install pyinstaller==6.12.0
-          python -m PyInstaller --noconfirm --clean --onefile --windowed --paths src --name Seraphine_R56 desktop_entry.py
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --paths src --name Seraphine_R57 desktop_entry.py
       - name: Frozen GUI creation smoke test
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath .\dist\Seraphine_R56.exe -ArgumentList '--gui-smoke --export gui-output.json' -PassThru
+          $p = Start-Process -FilePath .\dist\Seraphine_R57.exe -ArgumentList '--gui-smoke --export gui-output.json' -PassThru
           if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "GUI smoke timed out" }
           if ($p.ExitCode -ne 0 -or -not (Test-Path gui-output.json)) { throw "GUI failed" }
           $gui = Get-Content gui-output.json -Raw | ConvertFrom-Json
           if ($gui.gui_smoke -ne $true -or $gui.tabs -ne 7 -or $gui.live_connected -ne $false) { throw "Wrong GUI output" }
       - uses: actions/upload-artifact@v4
         with:
-          name: Seraphine_R56_Windows_x64
+          name: Seraphine_R57_Windows_x64
           path: dist/Seraphine_R56.exe
           if-no-files-found: error
