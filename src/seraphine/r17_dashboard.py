@@ -24,7 +24,7 @@ class R17Dashboard:
         self.frame.grid_rowconfigure(0,weight=1); self.frame.grid_columnconfigure(1,weight=1)
         rail=tk.Frame(self.frame,bg="#090909",width=52); rail.grid(row=0,column=0,sticky="ns"); rail.grid_propagate(False)
         tk.Label(rail,text="✦",bg="#090909",fg="#8c75ff",font=("Segoe UI Symbol",19)).pack(pady=(16,24))
-        for glyph,label,idx in [("⌂","总览",0),("♙","实时战绩",3),("⌕","赛后复盘",4),("⚔","阵容策略",6)]:
+        for glyph,label,idx in [("⌂","总览",0),("♙","实时战绩",4),("⌕","赛后复盘",5),("⚔","阵容策略",8)]:
             tk.Button(rail,text=glyph,command=lambda i=idx:self.on_page(i),bg="#090909",fg="#ccc",activebackground="#252525",relief="flat",bd=0,font=("Segoe UI Symbol",16),width=3).pack(pady=7)
         body=tk.Frame(self.frame,bg=BG); body.grid(row=0,column=1,sticky="nsew",padx=(0,10),pady=10)
         body.grid_rowconfigure(0,weight=1); body.grid_columnconfigure(1,weight=1)
