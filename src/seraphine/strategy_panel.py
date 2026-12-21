@@ -10,13 +10,14 @@ from .recovered.draft_strategy import build_draft_strategy_payload
 from .recovered.team_synergy import analyze_team_synergy, phase_curve
 
 class StrategyPanel:
-    def __init__(self,parent):
+    def __init__(self,parent,on_analysis=None):
         self.frame=ttk.Frame(parent,padding=12)
         self.events=queue.Queue()
         self.closed=False
         self.busy=False
         self.after_id=None
         self.payload=None
+        self.on_analysis=on_analysis
         self.status=tk.StringVar(value="导入包含 lane_pairs、team、patch 的分析 JSON。缺失数据会显示“数据不足”，不会根据英雄名字猜测克制或出装。")
         bar=ttk.Frame(self.frame); bar.pack(fill="x",pady=(0,8))
         self.load_button=ttk.Button(bar,text="导入阵容分析数据",command=self.choose)
@@ -84,6 +85,9 @@ class StrategyPanel:
                 self.text.configure(state="disabled")
                 self.export_button.configure(state="normal")
                 self.status.set("分析完成。每项判断均保留样本数和数据状态。")
+                if self.on_analysis:
+                    try:self.on_analysis(self.payload)
+                    except Exception:pass
             else:
                 self.status.set("分析失败，未替换现有结果。")
                 messagebox.showerror("阵容分析失败",value)
