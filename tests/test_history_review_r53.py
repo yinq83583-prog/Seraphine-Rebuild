@@ -7,8 +7,8 @@ def match(match_id, patch="16.24", queue=420, puuid_suffix="", champion="Ahri", 
         puuid=f"player-{i}{puuid_suffix}"
         participants.append({
             "puuid":puuid, "riotIdGameName":f"Player{i}", "riotIdTagline":"NA1",
-            "championName":champion if i==0 else "TestChampion",
-            "teamPosition":position if i==0 else ("TOP" if i in (1,6) else "JUNGLE"),
+            "championName":champion if i==0 else ("EnemyAhri" if i==5 else "TestChampion"),
+            "teamPosition":position if i in (0,5) else ("TOP" if i in (1,6) else "JUNGLE"),
             "teamId":100 if i<5 else 200, "kills":kills if i==0 else 1,
             "deaths":deaths if i==0 else 2, "assists":assists if i==0 else 3,
             "totalMinionsKilled":180, "neutralMinionsKilled":20,
@@ -92,6 +92,23 @@ class HistoryReviewTests(unittest.TestCase):
         history=match("history",queue=440)
         result=review_match(anchor,[history])
         self.assertEqual(result["eligible_history_match_count"],0)
+    def test_same_lane_matchup_and_item_samples_require_exact_lane(self):
+        anchor=match("anchor")
+        history=[match(f"m{i}",champion="Ahri") for i in range(5)]
+        result=review_match(anchor,history)
+        player=result["players"][0]
+        matchup=player["history"]["same_lane_matchups"][0]
+        self.assertEqual(matchup["enemy_champion"],"EnemyAhri")
+        self.assertEqual(matchup["games"],5)
+        self.assertEqual(matchup["win_rate"],100.0)
+        self.assertEqual(matchup["reliability"],"usable")
+        self.assertEqual(player["history"]["same_champion_item_samples"][0],
+                         {"item_id":3006,"appearances":5})
+    def test_low_sample_matchup_is_marked_unreliable(self):
+        result=review_match(match("anchor"),[match("one")])
+        matchup=result["players"][0]["history"]["same_lane_matchups"][0]
+        self.assertEqual(matchup["reliability"],"low_sample")
+        self.assertEqual(matchup["games"],1)
     def test_champion_sample_distribution(self):
         anchor=match("anchor")
         h1=match("h1",champion="Ahri")
