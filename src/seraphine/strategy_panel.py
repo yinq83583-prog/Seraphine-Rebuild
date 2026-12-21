@@ -1,0 +1,110 @@
+"""Evidence-only team strategy panel. Reads explicit local JSON; never invents matchup data."""
+import json
+import queue
+import threading
+from pathlib import Path
+import tkinter as tk
+from tkinter import ttk, filedialog, messagebox
+from .recovered.strategy_analysis import build_strategy_payload
+
+class StrategyPanel:
+    def __init__(self,parent):
+        self.frame=ttk.Frame(parent,padding=12)
+        self.events=queue.Queue()
+        self.closed=False
+        self.busy=False
+        self.after_id=None
+        self.payload=None
+        self.status=tk.StringVar(value="导入包含 lane_pairs、team、patch 的分析 JSON。缺失数据会显示“数据不足”，不会根据英雄名字猜测克制或出装。")
+        bar=ttk.Frame(self.frame); bar.pack(fill="x",pady=(0,8))
+        self.load_button=ttk.Button(bar,text="导入阵容分析数据",command=self.choose)
+        self.load_button.pack(side="left")
+        self.export_button=ttk.Button(bar,text="导出分析",command=self.export,state="disabled")
+        self.export_button.pack(side="left",padx=8)
+        self.patch=tk.StringVar(value="数据版本：未指定")
+        ttk.Label(self.frame,textvariable=self.patch,style="Muted.TLabel").pack(anchor="w",pady=(0,6))
+        self.text=tk.Text(self.frame,wrap="word",height=24,relief="flat",borderwidth=0,
+                          background="#1c2a3b",foreground="#e8f0fa",
+                          insertbackground="#ffffff",font=("Microsoft YaHei UI",10),
+                          padx=12,pady=10)
+        self.text.pack(fill="both",expand=True)
+        self.text.insert("end","等待导入有来源的数据。\n\n输入格式：\n{\n  \"lane_pairs\": [[ally_stats, enemy_stats]],\n  \"team\": [player_with_powerTiming_and_teamfightTags],\n  \"patch\": \"与装备数据库一致的版本\"\n}\n")
+        self.text.configure(state="disabled")
+        ttk.Label(self.frame,text="分析规则：双方历史样本至少 5 场才给出倾向判断；阵容强势期、团战标签必须由数据明确提供；装备推荐仅接受版本、来源、更新时间均匹配的受信数据集。",style="Muted.TLabel",wraplength=850).pack(anchor="w",pady=(8,0))
+        self.after_id=self.frame.after(120,self.poll)
+
+    def choose(self):
+        path=filedialog.askopenfilename(title="选择阵容策略 JSON",filetypes=[("JSON","*.json")])
+        if not path or self.busy:return
+        self.busy=True
+        self.load_button.configure(state="disabled")
+        self.status.set("正在校验输入数据…")
+        def worker():
+            try:
+                doc=json.loads(Path(path).read_text(encoding="utf-8-sig"))
+                if not isinstance(doc,dict): raise ValueError("顶层必须是 JSON 对象。")
+                lane_pairs=doc.get("lane_pairs",[])
+                team=doc.get("team",[])
+                if not isinstance(lane_pairs,list) or not isinstance(team,list):
+                    raise ValueError("lane_pairs 和 team 必须是数组。")
+                result=build_strategy_payload(
+                    lane_pairs=[(x[0],x[1]) for x in lane_pairs if isinstance(x,list) and len(x)==2],
+                    team=team,
+                    live_item_dataset=doc.get("item_dataset"),
+                    expected_patch=doc.get("patch"),
+                    enemy_threat_tags=doc.get("enemy_threat_tags",[]))
+                self.events.put((True,(doc,result)))
+            except Exception as exc:self.events.put((False,f"{type(exc).__name__}: {exc}"))
+        threading.Thread(target=worker,daemon=True).start()
+
+    def poll(self):
+        if self.closed:return
+        try:ok,value=self.events.get_nowait()
+        except queue.Empty:pass
+        else:
+            self.busy=False
+            self.load_button.configure(state="normal")
+            if ok:
+                doc,self.payload=value
+                self.patch.set("数据版本："+str(doc.get("patch") or "未指定"))
+                self.text.configure(state="normal")
+                self.text.delete("1.0","end")
+                self.text.insert("end",self.format_result(self.payload))
+                self.text.configure(state="disabled")
+                self.export_button.configure(state="normal")
+                self.status.set("分析完成。每项判断均保留样本数和数据状态。")
+            else:
+                self.status.set("分析失败，未替换现有结果。")
+                messagebox.showerror("阵容分析失败",value)
+        self.after_id=self.frame.after(120,self.poll)
+
+    @staticmethod
+    def format_result(result):
+        lines=["【分路对比】"]
+        for row,plan in zip(result["lane_matchups"],result["lane_plans"]):
+            lines.append(f'{row["ally"]} vs {row["enemy"]}：{row["verdict"]}（样本 {row["sample"]["ally"]}/{row["sample"]["enemy"]}，置信度 {row["confidence"]}）')
+            lines.extend("  · "+x for x in plan["actions"])
+            lines.extend("  注意："+x for x in plan["avoid"])
+        timing=result["power_timing"]
+        lines += ["","【阵容发力时间】",timing["summary"]]
+        lines += [f'  {k}：{v}' for k,v in timing["scores"].items()]
+        teamfight=result["teamfight"]
+        lines += ["","【团战风格】",teamfight["summary"]]
+        lines += ["","【装备建议】",result["item_recommendations"]["status"]["message"]]
+        for item in result["item_recommendations"]["items"]:
+            lines.append(f'  {item["item_name"]}：{item["reason"]}')
+        if not result["lane_matchups"]:
+            lines += ["","没有提供分路对比样本，暂不生成对线优劣结论。"]
+        return "\n".join(lines)
+
+    def export(self):
+        if not self.payload:return
+        path=filedialog.asksaveasfilename(title="导出策略分析",defaultextension=".json",filetypes=[("JSON","*.json")])
+        if path:
+            try:Path(path).write_text(json.dumps(self.payload,ensure_ascii=False,indent=2,allow_nan=False),encoding="utf-8")
+            except OSError as exc:messagebox.showerror("导出失败",str(exc))
+            else:self.status.set("已导出策略分析。")
+
+    def close(self):
+        self.closed=True
+        if self.after_id is not None:self.frame.after_cancel(self.after_id)
