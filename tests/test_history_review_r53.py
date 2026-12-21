@@ -1,0 +1,103 @@
+import unittest
+from seraphine.history_review import HistoryFormatError, load_match_documents, review_match
+
+def match(match_id, patch="16.24", queue=420, puuid_suffix="", champion="Ahri", kills=4, deaths=2, assists=6, win=True, position="MIDDLE"):
+    participants=[]
+    for i in range(10):
+        puuid=f"player-{i}{puuid_suffix}"
+        participants.append({
+            "puuid":puuid, "riotIdGameName":f"Player{i}", "riotIdTagline":"NA1",
+            "championName":champion if i==0 else "TestChampion",
+            "teamPosition":position if i==0 else ("TOP" if i in (1,6) else "JUNGLE"),
+            "teamId":100 if i<5 else 200, "kills":kills if i==0 else 1,
+            "deaths":deaths if i==0 else 2, "assists":assists if i==0 else 3,
+            "totalMinionsKilled":180, "neutralMinionsKilled":20,
+            "goldEarned":12000, "totalDamageDealtToChampions":20000,
+            "win":win if i==0 else i<5, "item0":3006, "item1":6671,
+        })
+    return {"metadata":{"matchId":match_id},"info":{
+        "gameVersion":patch+".123.456", "queueId":queue, "gameMode":"CLASSIC",
+        "gameDuration":1800, "gameCreation":1760000000000, "participants":participants}}
+
+class HistoryReviewTests(unittest.TestCase):
+    def test_exact_puuid_and_same_patch_queue_only(self):
+        anchor=match("anchor")
+        same=match("same",kills=8,deaths=2,assists=4,win=True)
+        wrong_patch=match("wrong-patch",patch="16.23",kills=99)
+        wrong_queue=match("wrong-queue",queue=450,kills=99)
+        other_identity=match("other-identity",puuid_suffix="-renamed",kills=99)
+        result=review_match(anchor,[anchor,same,wrong_patch,wrong_queue,other_identity])
+        p=result["players"][0]
+        self.assertEqual(p["history"]["sample_count"],1)
+        self.assertEqual(p["history"]["kda_average"],6.0)
+        self.assertEqual(p["history"]["win_rate"],100.0)
+        self.assertEqual(result["eligible_history_match_count"],3)
+        self.assertTrue(result["filter"]["exact_puuid"])
+        self.assertFalse(result["availability"]["patch_mixing"])
+        self.assertFalse(result["availability"]["queue_mixing"])
+    def test_excludes_anchor_match_even_when_reimported(self):
+        anchor=match("same-id")
+        result=review_match(anchor,[anchor])
+        self.assertEqual(result["eligible_history_match_count"],0)
+        self.assertEqual(result["players"][0]["history"]["sample_count"],0)
+        self.assertIsNone(result["players"][0]["history"]["kda_average"])
+    def test_no_fuzzy_name_fallback(self):
+        anchor=match("anchor")
+        history=match("history",puuid_suffix="-different")
+        for p in history["info"]["participants"]:
+            p["riotIdGameName"]="Player0"
+        result=review_match(anchor,[history])
+        self.assertEqual(result["players"][0]["history"]["sample_count"],0)
+    def test_zero_deaths_kda_and_cs_minute(self):
+        anchor=match("anchor",kills=5,deaths=0,assists=5)
+        history=match("history",kills=5,deaths=0,assists=5)
+        result=review_match(anchor,[history])
+        self.assertEqual(result["players"][0]["current"]["kda"],10.0)
+        self.assertEqual(result["players"][0]["history"]["cs_per_min_average"],6.67)
+    def test_unknown_stats_are_not_zero(self):
+        anchor=match("anchor")
+        history=match("history")
+        for p in history["info"]["participants"]:
+            if p["puuid"]=="player-0":
+                p["kills"]="unknown"
+                p["deaths"]=None
+                p["assists"]=False
+        result=review_match(anchor,[history])
+        self.assertIsNone(result["players"][0]["history"]["kda_average"])
+    def test_requires_ten_unique_puuids(self):
+        anchor=match("anchor")
+        anchor["info"]["participants"][1]["puuid"]="player-0"
+        with self.assertRaises(HistoryFormatError):
+            review_match(anchor,[])
+    def test_reject_duplicate_match_ids(self):
+        a=match("one")
+        b=match("one")
+        with self.assertRaises(HistoryFormatError):
+            load_match_documents([a,b])
+    def test_reject_bad_patch_queue_and_duration(self):
+        for mutate in (
+            lambda m:m["info"].update(gameVersion="unknown"),
+            lambda m:m["info"].update(queueId="420"),
+            lambda m:m["info"].update(gameDuration=0),
+        ):
+            bad=match("bad")
+            mutate(bad)
+            with self.assertRaises(HistoryFormatError):
+                load_match_documents(bad)
+    def test_caps_history_input(self):
+        with self.assertRaises(HistoryFormatError):
+            load_match_documents([match(str(i)) for i in range(501)])
+    def test_does_not_merge_queue_even_if_patch_same(self):
+        anchor=match("anchor",queue=420)
+        history=match("history",queue=440)
+        result=review_match(anchor,[history])
+        self.assertEqual(result["eligible_history_match_count"],0)
+    def test_champion_sample_distribution(self):
+        anchor=match("anchor")
+        h1=match("h1",champion="Ahri")
+        h2=match("h2",champion="Lux")
+        result=review_match(anchor,[h1,h2])
+        self.assertEqual(result["players"][0]["history"]["champion_samples"],{"Ahri":1,"Lux":1})
+
+if __name__=="__main__":
+    unittest.main()
