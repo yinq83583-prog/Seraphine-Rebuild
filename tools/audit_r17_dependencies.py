@@ -86,27 +86,50 @@ def _walk_code(code: Any):
 
 
 def imports_from_code(code: Any) -> list[dict[str, Any]]:
-    """Read IMPORT_NAME operands from the two LOAD_CONST values immediately before it."""
-    imports: set[tuple[str, int, int]] = set()
+    """Read each IMPORT_NAME and its adjacent level/fromlist operands."""
+    imports: set[tuple[str, int, tuple[str, ...]]] = set()
     for scope in _walk_code(code):
         instructions = list(dis.get_instructions(scope))
         for index, instruction in enumerate(instructions):
             if instruction.opname != "IMPORT_NAME":
                 continue
             level = 0
-            fromlist_size = 0
+            fromlist: tuple[str, ...] = ()
             if index >= 2:
-                level_arg = instructions[index - 2]
-                fromlist_arg = instructions[index - 1]
+                level_arg, fromlist_arg = instructions[index - 2:index]
                 if level_arg.opname == "LOAD_CONST" and isinstance(level_arg.argval, int):
                     level = level_arg.argval
                 if fromlist_arg.opname == "LOAD_CONST" and isinstance(fromlist_arg.argval, tuple):
-                    fromlist_size = len(fromlist_arg.argval)
-            imports.add((str(instruction.argval), level, fromlist_size))
+                    fromlist = tuple(str(value) for value in fromlist_arg.argval if isinstance(value, str))
+            imports.add((str(instruction.argval), level, fromlist))
     return [
-        {"name": name, "level": level, "fromlist_size": fromlist_size}
-        for name, level, fromlist_size in sorted(imports)
+        {"name": name, "level": level, "fromlist": list(fromlist),
+         "fromlist_size": len(fromlist)}
+        for name, level, fromlist in sorted(imports)
     ]
+
+
+def resolve_import_targets(module_name: str, item: dict[str, Any]) -> list[str]:
+    """Resolve absolute and package-relative import targets against a PYZ module name."""
+    imported = item["name"]
+    level = int(item.get("level", 0))
+    if level == 0:
+        base = imported
+    else:
+        package = module_name.rpartition(".")[0]
+        parts = package.split(".") if package else []
+        ascend = level - 1
+        if ascend > len(parts):
+            return []
+        base_parts = parts[:len(parts) - ascend] if ascend else parts
+        if imported:
+            base_parts.extend(imported.split("."))
+        base = ".".join(base_parts)
+    targets = [base] if base else []
+    for child in item.get("fromlist", []):
+        if child != "*" and base:
+            targets.append(f"{base}.{child}")
+    return list(dict.fromkeys(targets))
 
 def build_report(pyz: bytes) -> dict[str, Any]:
     entries = pyz_toc_entries(pyz)
@@ -128,14 +151,19 @@ def build_report(pyz: bytes) -> dict[str, Any]:
         modules.append({"name": name, "kind": kind, "status": "ok",
                         "bytecode_payload_bytes": len(payload), "imports": imports})
         for item in imports:
-            root = item["name"].split(".", 1)[0]
-            target = item["name"]
-            if item["level"] == 0 and target in names:
-                edges.append({"from": name, "to": target, "resolution": "pyz"})
-            elif item["level"] == 0 and root in {"PyQt5", "PySide6", "qfluentwidgets", "qasync"}:
-                edges.append({"from": name, "to": item["name"], "resolution": "external-runtime"})
-            elif item["level"] == 0:
-                edges.append({"from": name, "to": item["name"], "resolution": "not-in-pyz"})
+            targets = resolve_import_targets(name, item)
+            if not targets:
+                edges.append({"from": name, "to": item["name"], "resolution": "unresolved-relative"})
+                continue
+            for target in targets:
+                root = target.split(".", 1)[0]
+                if target in names:
+                    resolution = "pyz"
+                elif root in {"PyQt5", "PySide6", "qfluentwidgets", "qasync"}:
+                    resolution = "external-runtime"
+                else:
+                    resolution = "not-in-pyz"
+                edges.append({"from": name, "to": target, "resolution": resolution})
     return {
         "format": "seraphine-r17-pyz-dependency-audit-v1",
         "pyz_magic": pyz[4:8].hex(),
