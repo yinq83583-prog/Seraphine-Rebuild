@@ -135,6 +135,35 @@ class HistoryReviewTests(unittest.TestCase):
         self.assertIsNotNone(best["win_rate"])
         self.assertIsNotNone(best["cs_per_min_average"])
 
+    def test_recent_trend_compares_last_five_with_previous_five(self):
+        anchor=match("anchor")
+        history=[]
+        for i in range(10):
+            row=match(f"trend-{i}",kills=2,deaths=4,assists=2,win=False)
+            row["info"]["gameCreation"]=1760000000000+i*86400000
+            if i >= 5:
+                for p in row["info"]["participants"]:
+                    if p["puuid"]=="player-0":
+                        p["kills"]=10
+                        p["deaths"]=1
+                        p["assists"]=5
+                        p["win"]=True
+            history.append(row)
+        result=review_match(anchor,history)
+        trend=result["players"][0]["history"]["recent_trend"]
+        self.assertEqual(trend["confidence"],"comparative")
+        self.assertEqual(trend["sample_count"],10)
+        self.assertGreater(trend["change"]["kda"],0)
+        self.assertEqual(trend["recent_five"]["win_rate"],100.0)
+
+    def test_recent_trend_requires_ten_dated_games(self):
+        anchor=match("anchor")
+        history=[match(f"short-{i}") for i in range(9)]
+        result=review_match(anchor,history)
+        trend=result["players"][0]["history"]["recent_trend"]
+        self.assertEqual(trend["confidence"],"low_sample")
+        self.assertEqual(trend["metrics"],{})
+
     def test_champion_sample_distribution(self):
         anchor=match("anchor")
         h1=match("h1",champion="Ahri")
