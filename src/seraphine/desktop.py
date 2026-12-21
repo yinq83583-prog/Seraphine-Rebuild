@@ -48,7 +48,7 @@ def launch(smoke_output=None):
     import tkinter as tk
     from tkinter import ttk, filedialog, messagebox
     root = tk.Tk()
-    root.title("Seraphine · 对局分析工作台 R52")
+    root.title("Seraphine · 对局分析工作台 R54")
     root.geometry("1180x720")
     root.minsize(940, 570)
     bg, panel, fg, muted, accent = "#101926", "#1c2a3b", "#e8f0fa", "#a5b6ca", "#79cad8"
