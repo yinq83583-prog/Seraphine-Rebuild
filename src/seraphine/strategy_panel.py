@@ -260,4 +260,6 @@ class StrategyPanel:
     def close(self):
         self.closed=True
         if self.after_id is not None:self.frame.after_cancel(self.after_id)
-        if self.watch_after_id is not None:self.frame.after_cancel(self.watch_after_id)\n        self.lcu_connected=False\n        if self.lcu_after_id is not None:self.frame.after_cancel(self.lcu_after_id)
+        if self.watch_after_id is not None:self.frame.after_cancel(self.watch_after_id)
+        self.lcu_connected=False
+        if self.lcu_after_id is not None:self.frame.after_cancel(self.lcu_after_id)
