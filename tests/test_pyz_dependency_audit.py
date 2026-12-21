@@ -65,3 +65,21 @@ def test_import_scanner_keeps_relative_level_and_fromlist_per_import():
     assert imports["package"]["level"] == 2
     assert imports["package"]["fromlist_size"] == 1
     assert imports["json"]["level"] == 0
+
+
+
+def test_relative_imports_resolve_against_module_package_and_fromlist():
+    from tools.audit_r17_dependencies import resolve_import_targets
+
+    assert resolve_import_targets(
+        "app.lol.analysis",
+        {"name": "", "level": 1, "fromlist": ["sibling"], "fromlist_size": 1},
+    ) == ["app.lol", "app.lol.sibling"]
+    assert resolve_import_targets(
+        "app.lol.analysis",
+        {"name": "common.rules", "level": 2, "fromlist": ["Rule"], "fromlist_size": 1},
+    ) == ["app.common.rules", "app.common.rules.Rule"]
+    assert resolve_import_targets(
+        "app.lol.analysis",
+        {"name": "json", "level": 0, "fromlist": [], "fromlist_size": 0},
+    ) == ["json"]
