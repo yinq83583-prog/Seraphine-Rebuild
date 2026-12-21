@@ -17,7 +17,7 @@ class LcuDraftIntegrationTests(unittest.TestCase):
     def test_roster_changes_trigger_analysis_and_deduplicate(self):
         body=ast.unparse(self.methods["_render_lcu"])
         self.assertIn("_last_draft_signature",body)
-        self.assertIn("build_draft_strategy_payload(ally,enemy)",body)
+        self.assertIn("build_draft_strategy_payload(ally, enemy)",body)
         self.assertIn("self.on_analysis(result)",body)
     def test_no_claim_of_matchup_stats_without_samples(self):
         body=ast.unparse(self.methods["_render_lcu"])
