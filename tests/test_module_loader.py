@@ -145,3 +145,27 @@ def test_original_analyze_builds_ten_player_and_lane_result():
     assert result["mvp"] is not None
     assert result["weakest"] is not None
     assert all("label" in player and "rankScoreFinal" in player for player in result["ally"])
+
+
+@pytest.mark.skipif(
+    importlib.util.MAGIC_NUMBER != bytes.fromhex("cb0d0d0a"),
+    reason="R17 frozen bytecode is Python 3.12 only",
+)
+def test_load_original_match_report_from_recovery_kit_pyc(tmp_path):
+    import marshal
+
+    from seraphine.recovered.module_loader import load_original_match_report
+
+    code = compile(
+        "def buildDetailedMessages(*args, **kwargs): return ['original-report']\n"
+        "def laneAdvice(*args, **kwargs): return 'lane-plan'\n"
+        "def teamTiming(*args, **kwargs): return {'peak': 'mid'}\n",
+        "app/lol/match_report.py",
+        "exec",
+    )
+    pyc_path = tmp_path / "app_lol_match_report.pyc"
+    pyc_path.write_bytes(importlib.util.MAGIC_NUMBER + b"\\0" * 12 + marshal.dumps(code))
+    module = load_original_match_report(pyc_path)
+    assert module.buildDetailedMessages() == ["original-report"]
+    assert module.laneAdvice() == "lane-plan"
+    assert module.teamTiming() == {"peak": "mid"}
