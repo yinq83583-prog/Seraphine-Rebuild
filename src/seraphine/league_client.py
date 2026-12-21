@@ -78,12 +78,15 @@ class LeagueClient:
             result=[]
             for row in rows:
                 if not isinstance(row,dict): continue
-                champion_id=row.get("championId") or row.get("championPickIntent") or 0
+                champion_id=row.get("championId") or 0
+                pick_intent=row.get("championPickIntent") or 0
                 position=row.get("assignedPosition") or row.get("position") or ""
                 result.append({
                     "summonerId":row.get("summonerId"),
                     "cellId":row.get("cellId"),
                     "championId":int(champion_id or 0),
+                    "championPickIntent":int(pick_intent or 0),
+                    "pickLocked":bool(row.get("isLocked", False)) or int(champion_id or 0)>0,
                     "position":str(position).upper(),
                     "isLocalPlayer":bool(row.get("isLocalPlayer",False)),
                     "team": "ally" if rows is my_team else "enemy",
