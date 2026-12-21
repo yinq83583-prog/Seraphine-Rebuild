@@ -154,6 +154,10 @@ def _performance_profile(sample_count, kda_average, win_rate, cs_per_min_average
             plan.append("优先练习安全补刀与回线节奏，避免为无把握换血损失兵线。")
     if not strengths and not weaknesses:
         plan.append("当前指标未达到明显强弱阈值，结合具体对局录像和分路样本判断。")
+    elif strengths and not weaknesses:
+        plan.append("保持当前有效习惯，继续观察不同对手和阵容下的表现，避免仅凭总体数据过度自信。")
+    elif weaknesses and not strengths:
+        plan.append("优先针对已出现的弱项制定一项可执行训练目标，再用后续同版本对局验证变化。")
     return {
         "confidence": "sample_based",
         "strengths": strengths,
