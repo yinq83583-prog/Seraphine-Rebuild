@@ -13,6 +13,8 @@ on:
       - 'README_R59.md'
       - 'README_R60.md'
       - 'README_R61.md'
+      - 'README_R62.md'
+      - 'README_R63.md'
       - 'tests/test_draft_watcher_r61.py'
       - 'tests/test_league_client_r62.py'
       - 'tests/test_lcu_draft_integration_r63.py'
@@ -48,7 +50,7 @@ jobs:
         with:
           python-version: '3.12'
           architecture: x64
-      - name: R51 R52 R53 R55 R56 R57 R58 R59 R60 R61 R63 R63 regression tests
+      - name: R51 R52 R53 R55 R56 R57 R58 R59 R60 R61 R62 R63 regression tests
         shell: pwsh
         run: |
           $env:PYTHONPATH = "src"
