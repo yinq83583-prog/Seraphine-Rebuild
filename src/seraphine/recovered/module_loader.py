@@ -88,3 +88,24 @@ def load_original_analysis_from_pyc(
         from .original_result_adapter import install_on_analysis_module
         module.__seraphine_adapter_status__ = install_on_analysis_module(module)
     return module
+
+
+def load_original_module_from_pyc(
+    module_name: str,
+    pyc_path: str | Path,
+) -> types.ModuleType:
+    """Load an extracted original R17 module from a standalone .pyc file.
+
+    The file must be from the original Python 3.12 build. Dependencies imported
+    by the module must already be available under their original package names.
+    """
+    return load_pyc_module(
+        module_name,
+        Path(pyc_path).read_bytes(),
+        filename=f"{module_name.replace('.', '/')}.py [recovered from standalone pyc]",
+    )
+
+
+def load_original_match_report(pyc_path: str | Path) -> types.ModuleType:
+    """Load the original app.lol.match_report module from the R36 recovery kit."""
+    return load_original_module_from_pyc("app.lol.match_report", pyc_path)
