@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
     reason="R17 frozen bytecode is Python 3.12 only",
 )
 def test_original_analysis_code_object_loads_and_exposes_real_api():
-    encoded = ROOT.parent.parent / "recovery-input" / "app_lol_analysis.pyc.gz.b64"
+    encoded = ROOT / "recovery-input" / "app_lol_analysis.pyc.gz.b64"
     module = load_original_analysis(encoded, patch_ordering=False)
     assert callable(module.analyze)
     assert callable(module.analyzeTeam)
@@ -34,7 +34,7 @@ def test_original_analysis_code_object_loads_and_exposes_real_api():
     reason="R17 frozen bytecode is Python 3.12 only",
 )
 def test_loader_can_apply_sorting_adapter_without_replacing_original_logic():
-    encoded = ROOT.parent.parent / "recovery-input" / "app_lol_analysis.pyc.gz.b64"
+    encoded = ROOT / "recovery-input" / "app_lol_analysis.pyc.gz.b64"
     module = load_original_analysis(encoded, patch_ordering=True)
     assert module.__seraphine_adapter_status__ == {
         "analyze": True,
@@ -52,7 +52,7 @@ def test_rejects_non_312_runtime_before_marshal_load():
 
 
 def test_embedded_payload_decodes_to_python312_pyc():
-    encoded = ROOT.parent.parent / "recovery-input" / "app_lol_analysis.pyc.gz.b64"
+    encoded = ROOT / "recovery-input" / "app_lol_analysis.pyc.gz.b64"
     pyc = decode_embedded_pyc(encoded)
     assert pyc[:4] == bytes.fromhex("cb0d0d0a")
     assert len(pyc) > 20_000
