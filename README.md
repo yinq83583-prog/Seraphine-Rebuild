@@ -23,7 +23,7 @@
 - `src/seraphine/recovered/runtime.py`：应用层运行时入口，调用原版 `analyze` / `analyzeTeam` 并输出共享 UI 数据；可选加载 R36 原版 match_report。
 - `src/seraphine/recovered/module_loader.py`：支持从 R36 独立 `.pyc` 恢复包加载原版模块。
 - `src/seraphine/recovered/strategy_analysis.py`：证据驱动的对线优劣、应对策略、阵容发力期、团战标签与版本数据门禁。
-- `src/seraphine/recovered/module_catalog.py`：原版模块目录、字节码校验与按原模块名加载工具。
+- `src/seraphine/recovered/module_catalog.py`：原版模块目录、字节码校验与按原模块名加载工具；支持从 R36 恢复包外置加载 match_report、champions、champion_info、game_info_interface。
 - `docs/R34_ORIGINAL_MODULE_ARCHIVE.md`：R17 原始模块归档说明。
 - `docs/R33_RUNTIME_FACADE.md`：运行时入口与接入边界说明。
 - `docs/R35_STRATEGY_ANALYSIS.md`：证据驱动的对线、团战和阵容发力期策略层。
@@ -42,6 +42,7 @@
 - 玩家卡片对原版身份、段位、KDA、分数、胜率、熟练度及置信度字段的保真测试。
 - R17Runtime 双方五人阵容校验、原版分析调用与详细/悬浮窗统一输出测试。
 - 原版 match_report 独立 `.pyc` 加载器测试（Python 3.12）。
+- R36 外置模块目录路径、缺失文件提示及原始字节码头校验测试。
 - 对线比较的最小样本门槛、胜率归一化、显式发力期/团战标签和装备数据版本门禁测试。
 - 原版分析栏、悬浮窗、分析服务及预测模块字节码完整性校验。
 - CI 通过仅表示恢复工具和兼容层测试通过，不表示原程序已被替换或 EXE 已经构建。
@@ -50,6 +51,7 @@
 
 - 恢复并核对原版 analysis、analysis_service、prediction、analysis_bar、analysis_overlay 的可读源码与依赖关系。
 - 恢复 AnalysisBar 和 AnalysisOverlay 的可修改源码。
+- 将 R36 恢复包中的 match_report、champions、champion_info、game_info_interface `.pyc` 放入 `recovery-input/` 并验证哈希。
 - 导入/恢复完整运行时、资源、依赖和启动入口。
 - 在兼容的 PyInstaller 环境中重建 Windows x64 EXE。
 - 启动验证、游戏连接验证和悬浮窗实测。
