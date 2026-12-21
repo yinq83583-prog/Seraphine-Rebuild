@@ -15,6 +15,10 @@ _MODULE_FILES = {
     "app.lol.prediction": "app_lol_prediction.pyc.gz.b64",
     "app.components.analysis_bar": "app_components_analysis_bar.pyc.gz.b64",
     "app.components.analysis_overlay": "app_components_analysis_overlay.pyc.gz.b64",
+    "app.lol.match_report": "app_lol_match_report.pyc",
+    "app.lol.champions": "app_lol_champions.pyc",
+    "app.lol.champion_info": "app_lol_champion_info.pyc",
+    "app.view.game_info_interface": "app_view_game_info_interface.pyc",
 }
 
 
@@ -35,7 +39,10 @@ def original_module_pyc_bytes(
     if recovery_dir is None:
         repo_root = Path(__file__).resolve().parents[3]
         recovery_dir = repo_root / "recovery-input"
-    return decode_embedded_pyc(Path(recovery_dir) / filename)
+    path = Path(recovery_dir) / filename
+    if path.suffix == ".pyc":
+        return path.read_bytes()
+    return decode_embedded_pyc(path)
 
 
 def inspect_original_module(
