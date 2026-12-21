@@ -8,6 +8,8 @@ from tkinter import ttk, filedialog, messagebox
 from .recovered.strategy_analysis import build_strategy_payload
 from .recovered.draft_strategy import build_draft_strategy_payload
 from .recovered.team_synergy import analyze_team_synergy, phase_curve
+from .league_client import LeagueClient, LCUError
+from .static_catalog import load_catalog
 
 class StrategyPanel:
     def __init__(self,parent,on_analysis=None):
@@ -21,14 +23,24 @@ class StrategyPanel:
         self.watch_path=None
         self.watch_mtime=None
         self.watch_after_id=None
+        self.lcu_client=None
+        self.lcu_busy=False
+        self.lcu_after_id=None
+        self.lcu_events=queue.Queue()
+        self.lcu_connected=False
+        self.catalog_path=Path.home()/'.seraphine'/'data_dragon_zh_CN.json'
         self.status=tk.StringVar(value="导入包含 lane_pairs、team、patch 的分析 JSON。缺失数据会显示“数据不足”，不会根据英雄名字猜测克制或出装。")
         bar=ttk.Frame(self.frame); bar.pack(fill="x",pady=(0,8))
         self.load_button=ttk.Button(bar,text="导入阵容分析数据",command=self.choose)
         self.load_button.pack(side="left")
         self.watch_button=ttk.Button(bar,text="监听阵容文件",command=self.toggle_watch)
         self.watch_button.pack(side="left",padx=8)
+        self.lcu_button=ttk.Button(bar,text="连接游戏选人",command=self.toggle_lcu)
+        self.lcu_button.pack(side="left",padx=8)
         self.export_button=ttk.Button(bar,text="导出分析",command=self.export,state="disabled")
         self.export_button.pack(side="left",padx=8)
+        self.lcu_status=tk.StringVar(value="游戏选人：未连接")
+        ttk.Label(self.frame,textvariable=self.lcu_status,style="Muted.TLabel").pack(anchor="w",pady=(0,6))
         self.patch=tk.StringVar(value="数据版本：未指定")
         ttk.Label(self.frame,textvariable=self.patch,style="Muted.TLabel").pack(anchor="w",pady=(0,6))
         self.text=tk.Text(self.frame,wrap="word",height=24,relief="flat",borderwidth=0,
@@ -112,9 +124,57 @@ class StrategyPanel:
             except Exception as exc:self.events.put((False,f"{type(exc).__name__}: {exc}"))
         threading.Thread(target=worker,daemon=True).start()
 
+    def toggle_lcu(self):
+        if self.lcu_connected:
+            self.lcu_connected=False
+            self.lcu_button.configure(text="连接游戏选人")
+            self.lcu_status.set("游戏选人：已断开")
+            if self.lcu_after_id is not None:
+                self.frame.after_cancel(self.lcu_after_id)
+                self.lcu_after_id=None
+            return
+        self.lcu_client=LeagueClient()
+        self.lcu_connected=True
+        self.lcu_button.configure(text="断开游戏选人")
+        self.lcu_status.set("正在连接本机 League Client…")
+        self._lcu_tick()
+
+    def _lcu_tick(self):
+        if self.closed or not self.lcu_connected or self.lcu_busy:return
+        self.lcu_busy=True
+        def worker():
+            try:
+                data=self.lcu_client.champion_select()
+                self.lcu_events.put((True,data))
+            except Exception as exc:
+                self.lcu_events.put((False,str(exc)))
+        threading.Thread(target=worker,daemon=True).start()
+        self.lcu_after_id=self.frame.after(1800,self._lcu_tick)
+
+    def _render_lcu(self,data):
+        phase=data.get("phase","Unknown")
+        if not data.get("active"):
+            self.lcu_status.set("游戏阶段："+str(phase)+" · 当前不在英雄选择")
+            return
+        try:
+            catalog=load_catalog(self.catalog_path) or {}
+            by_key={str(row.get("key")):row.get("name") for row in catalog.get("champions",{}).values()}
+        except Exception:by_key={}
+        def describe(team,label):
+            lines=[]
+            for p in team:
+                cid=str(p.get("championId") or 0)
+                champ=by_key.get(cid) if cid!="0" else None
+                champ=champ or (f"Champion ID {cid}" if cid!="0" else "尚未选择")
+                pos=p.get("position") or "分路未分配"
+                local="（你）" if p.get("isLocalPlayer") else ""
+                lines.append(f"{pos} · {champ} · {local}")
+            return label+"："+"；".join(lines)
+        self.lcu_status.set("游戏选人：已连接 · "+describe(data.get("ally_roster",[]),"我方")+" | "+describe(data.get("enemy_roster",[]),"对方"))
+
     def poll(self):
         if self.closed:return
-        try:ok,value=self.events.get_nowait()
+        try:\n            lcu_ok,lcu_value=self.lcu_events.get_nowait()\n            self.lcu_busy=False\n            if lcu_ok:self._render_lcu(lcu_value)\n            else:self.lcu_status.set("游戏选人：未连接 · "+str(lcu_value))\n        except queue.Empty:pass\n        try:ok,value=self.events.get_nowait()
         except queue.Empty:pass
         else:
             self.busy=False
@@ -191,4 +251,4 @@ class StrategyPanel:
     def close(self):
         self.closed=True
         if self.after_id is not None:self.frame.after_cancel(self.after_id)
-        if self.watch_after_id is not None:self.frame.after_cancel(self.watch_after_id)
+        if self.watch_after_id is not None:self.frame.after_cancel(self.watch_after_id)\n        self.lcu_connected=False\n        if self.lcu_after_id is not None:self.frame.after_cancel(self.lcu_after_id)
