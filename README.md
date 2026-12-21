@@ -20,6 +20,7 @@
 - `src/seraphine/recovered/player_presentation.py`：详细面板与紧凑悬浮窗数据模型。
 - `src/seraphine/recovered/match_report_bridge.py`：调用原版 match_report 的接口桥。
 - `src/seraphine/recovered/unified_match_payload.py`：统一生成详细面板和迷你悬浮窗数据。
+- `docs/R17_ANALYSIS_RULES.md`：按原始字节码核对的实力分、马等分档、段位及分路规则。
 - `recovery-input/app_lol_analysis.pyc.gz.b64`：从 R17 原程序提取的 analysis 模块 Python 3.12 字节码（压缩封装）。
 - `tools/disassemble_recovered.py`：在 Python 3.12 云端恢复字节码并生成反汇编。
 - `.github/workflows/r17-analysis-recovery.yml`：云端恢复任务，尝试使用 pycdc 生成可读源码并上传 artifact。
@@ -28,6 +29,8 @@
 
 - Windows x64 Python 3.10/3.11/3.12 的源码编译与单元测试。
 - Python 3.12 原版 analysis 字节码恢复与反汇编。
+- 原版 `analyzeTeam` 与十人 `analyze` 的真实字节码执行测试。
+- 玩家卡片对原版身份、段位、KDA、分数、胜率、熟练度及置信度字段的保真测试。
 - CI 通过仅表示恢复工具和兼容层测试通过，不表示原程序已被替换或 EXE 已经构建。
 
 ## 尚未完成
