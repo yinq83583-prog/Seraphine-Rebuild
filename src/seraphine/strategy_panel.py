@@ -169,7 +169,12 @@ class StrategyPanel:
             for p in team:
                 cid=str(p.get("championId") or 0)
                 champ=by_key.get(cid) if cid!="0" else None
-                champ=champ or (f"Champion ID {cid}" if cid!="0" else "尚未选择")
+                if cid!="0":
+                    champ=champ or f"Champion ID {cid}"
+                else:
+                    intent=str(p.get("championPickIntent") or 0)
+                    intended=by_key.get(intent) if intent!="0" else None
+                    champ=("意向："+intended) if intended else "尚未选择"
                 pos=p.get("position") or "分路未分配"
                 local="（你）" if p.get("isLocalPlayer") else ""
                 lines.append(f"{pos} · {champ} · {local}")
