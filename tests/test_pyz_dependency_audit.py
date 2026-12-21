@@ -48,3 +48,18 @@ def test_pyz_toc_parser_rejects_invalid_header():
         assert "PYZ" in str(exc)
     else:
         raise AssertionError("invalid PYZ should be rejected")
+
+
+
+def test_import_scanner_keeps_relative_level_and_fromlist_per_import():
+    code = compile(
+        "from . import sibling\\nfrom ..package import item\\nimport json\\n",
+        "pkg/module.py",
+        "exec",
+    )
+    imports = {item["name"]: item for item in imports_from_code(code)}
+    assert imports[""]["level"] == 1
+    assert imports[""]["fromlist_size"] == 1
+    assert imports["package"]["level"] == 2
+    assert imports["package"]["fromlist_size"] == 1
+    assert imports["json"]["level"] == 0
