@@ -98,3 +98,50 @@ def test_original_analyze_team_runs_and_adapter_sorts_horse_tiers_by_kda():
     assert [p["kda"] for p in players] == [5.0, 2.5, 1.0]
     assert module.analyze.__wrapped__ is not None
     assert module.analyzeTeam.__wrapped__ is not None
+
+
+@pytest.mark.skipif(
+    importlib.util.MAGIC_NUMBER != bytes.fromhex("cb0d0d0a"),
+    reason="R17 frozen bytecode is Python 3.12 only",
+)
+def test_original_analyze_builds_ten_player_and_lane_result():
+    encoded = ROOT / "recovery-input" / "app_lol_analysis.pyc.gz.b64"
+    module = load_original_analysis(encoded, patch_ordering=True)
+    positions = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"]
+
+    def team(prefix, offset):
+        return [
+            {
+                "puuid": f"{prefix}-{position}",
+                "summonerId": f"{prefix}-{position}",
+                "name": f"{prefix}-{position}",
+                "tagLine": "NA1",
+                "selectedPosition": position,
+                "championId": 1 + offset + index,
+                "rankInfo": {},
+                "gamesInfo": [{
+                    "queueId": 420,
+                    "remake": False,
+                    "kills": 2 + index,
+                    "deaths": 2,
+                    "assists": 3,
+                    "win": index % 2 == 0,
+                    "championId": 1 + offset + index,
+                }],
+            }
+            for index, position in enumerate(positions)
+        ]
+
+    result = module.analyze(team("ALLY", 0), team("ENEMY", 10))
+
+    assert set(("ally", "enemy", "sortedAlly", "sortedEnemy", "lanes",
+                "allySummary", "enemySummary", "mvp", "weakest", "players")) <= set(result)
+    assert len(result["ally"]) == 5
+    assert len(result["enemy"]) == 5
+    assert len(result["sortedAlly"]) == 5
+    assert len(result["sortedEnemy"]) == 5
+    assert len(result["lanes"]) == 5
+    assert len(result["players"]) == 10
+    assert result["mvp"] is not None
+    assert result["weakest"] is not None
+    assert all("label" in player and "rankScoreFinal" in player for player in result["ally"])
