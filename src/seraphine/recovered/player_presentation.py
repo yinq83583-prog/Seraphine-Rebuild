@@ -11,12 +11,31 @@ from typing import Any
 from .original_result_adapter import player_kda, player_tier, sort_horse_players
 
 _FIELD_ALIASES = {
-    "summoner_id": ("summonerId", "summoner_id", "puuid"),
+    "puuid": ("puuid", "playerId", "player_id"),
+    "summoner_id": ("summonerId", "summoner_id"),
     "name": ("name", "summonerName", "gameName"),
     "tag": ("tagLine", "tag", "riotTag"),
+    "champion_id": ("championId", "champion_id"),
     "champion": ("championName", "champion", "characterName"),
     "position": ("positionName", "position", "selectedPosition"),
+    "rank": ("rankText", "rank", "tierText"),
     "tier": ("label", "horse", "tier"),
+    "score": ("rankScoreFinal", "score"),
+    "rank_score": ("rankScore", "rank_score"),
+    "form_score": ("formScore", "form_score"),
+    "momentum_score": ("momentumScore", "momentum_score"),
+    "champion_score": ("championScore", "champion_score"),
+    "percentile": ("percentile",),
+    "lobby_rank": ("lobbyRank", "lobby_rank"),
+    "win_rate": ("winRate", "win_rate"),
+    "raw_win_rate": ("rawWinRate", "raw_win_rate"),
+    "champion_win_rate": ("championWinRate", "champion_win_rate"),
+    "games": ("games", "gameCount", "game_count"),
+    "confidence": ("confidence",),
+    "is_ally": ("isAlly", "is_ally"),
+    "kills": ("kills",),
+    "deaths": ("deaths",),
+    "assists": ("assists",),
     "strengths": ("strengths", "advantages", "pros"),
     "weaknesses": ("weaknesses", "disadvantages", "cons"),
     "lane_advantage": ("laneAdvantage", "lane_advantage", "verdict"),
@@ -61,7 +80,7 @@ def build_player_card(player: Mapping[str, Any]) -> dict[str, Any]:
             value = _text(value)
         elif output == "items":
             value = _text(value)
-        elif output == "summoner_id":
+        elif output in ("summoner_id", "puuid"):
             value = str(value) if value is not None else None
         if value is not None:
             card[output] = value
