@@ -1,0 +1,68 @@
+name: R52 Windows x64 desktop
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'src/seraphine/offline_runtime.py'
+      - 'src/seraphine/desktop.py'
+      - 'src/seraphine/live_client.py'
+      - 'src/seraphine/live_panel.py'
+      - 'desktop_entry.py'
+      - 'tests/test_offline_desktop_r51.py'
+      - 'tests/test_live_client_r52.py'
+      - '.github/workflows/r52-desktop.yml'
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Offline and live client regression
+        shell: pwsh
+        run: |
+          $env:PYTHONPATH = "src"
+          python -m unittest discover -s tests -p 'test_offline_desktop_r51.py' -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p 'test_live_client_r52.py' -v
+      - name: Build single file desktop
+        shell: pwsh
+        run: |
+          python -m pip install pyinstaller==6.12.0
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --paths src --name Seraphine_R52 desktop_entry.py
+      - name: Frozen offline and live fixture smoke
+        shell: pwsh
+        run: |
+          function Run-Frozen([string]$Arguments,[string]$Output) {
+            $p = Start-Process -FilePath .\dist\Seraphine_R52.exe -ArgumentList $Arguments -PassThru
+            if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "Smoke test timed out" }
+            if ($p.ExitCode -ne 0 -or -not (Test-Path $Output)) { throw "Frozen EXE failed" }
+            return (Get-Content $Output -Raw | ConvertFrom-Json)
+          }
+          $ally = @(1..5 | ForEach-Object { @{ name = "test-ally-$_"; puuid = "a-$_"; kda = $_ } })
+          $enemy = @(1..5 | ForEach-Object { @{ name = "test-enemy-$_"; puuid = "e-$_"; kda = $_ } })
+          @{ sortedAlly = $ally; sortedEnemy = $enemy; lanes = @() } | ConvertTo-Json -Depth 8 | Set-Content offline-input.json -Encoding utf8
+          $offline = Run-Frozen '--import-result offline-input.json --export offline-output.json' 'offline-output.json'
+          if ($offline.teams.ally.Count -ne 5 -or $offline.teams.enemy.Count -ne 5) { throw "Wrong offline output" }
+          $players = @(1..10 | ForEach-Object { @{
+            riotId = "synthetic-$_#TEST"; championName = "test"; team = $(if ($_ -le 5) { "ORDER" } else { "CHAOS" })
+            scores = @{ kills = 0; deaths = 0; assists = 0 }
+          } })
+          @{ players = $players; stats = @{ gameTime = 100; gameMode = "TEST" }; active_name = "synthetic-1#TEST" } | ConvertTo-Json -Depth 8 | Set-Content live-input.json -Encoding utf8
+          $live = Run-Frozen '--live-fixture live-input.json --export live-output.json' 'live-output.json'
+          if ($live.players.Count -ne 10 -or $live.active_team -ne "ORDER" -or $live.availability.patch_recommendations -ne $false -or $live.source -ne "synthetic/offline fixture (not live)") { throw "Wrong fixture output" }
+      - name: GUI creation smoke test
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath .\dist\Seraphine_R52.exe -ArgumentList '--gui-smoke --export gui-output.json' -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "GUI smoke timed out" }
+          if ($p.ExitCode -ne 0 -or -not (Test-Path gui-output.json)) { throw "GUI failed" }
+          $gui = Get-Content gui-output.json -Raw | ConvertFrom-Json
+          if ($gui.gui_smoke -ne $true -or $gui.tabs -ne 4 -or $gui.live_connected -ne $false) { throw "Wrong GUI output" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Seraphine_R52_Windows_x64
+          path: dist/Seraphine_R52.exe
+          if-no-files-found: error
