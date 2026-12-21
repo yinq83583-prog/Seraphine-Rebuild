@@ -11,6 +11,7 @@ from .live_panel import LivePanel
 from .history_panel import HistoryPanel
 from .static_catalog_panel import StaticCatalogPanel
 from .strategy_panel import StrategyPanel
+from .r17_dashboard import R17Dashboard
 from .recovered.team_synergy import analyze_team_synergy, phase_curve
 
 def main(argv=None):
@@ -51,10 +52,10 @@ def launch(smoke_output=None):
     import tkinter as tk
     from tkinter import ttk, filedialog, messagebox
     root = tk.Tk()
-    root.title("Seraphine · 对局分析工作台 R59")
-    root.geometry("1180x720")
-    root.minsize(940, 570)
-    bg, panel, fg, muted, accent = "#101926", "#1c2a3b", "#e8f0fa", "#a5b6ca", "#79cad8"
+    root.title("Seraphine · 对局分析工作台 R68")
+    root.geometry("1440x900")
+    root.minsize(1120, 700)
+    bg, panel, fg, muted, accent = "#f3f3f3", "#ffffff", "#202020", "#7d8790", "#00a3ad"
     root.configure(bg=bg)
     style = ttk.Style(root)
     style.theme_use("clam")
@@ -65,13 +66,13 @@ def launch(smoke_output=None):
     style.configure("TButton", padding=(12,8))
     style.configure("Treeview", background=panel, fieldbackground=panel, foreground=fg,
                     rowheight=35, borderwidth=0, font=("Microsoft YaHei UI", 10))
-    style.configure("Treeview.Heading", background="#25394f", foreground=fg, relief="flat",
+    style.configure("Treeview.Heading", background="#eeeeee", foreground=fg, relief="flat",
                     font=("Microsoft YaHei UI", 10, "bold"))
-    style.map("Treeview", background=[("selected", "#365c70")], foreground=[("selected", "#ffffff")])
+    style.map("Treeview", background=[("selected", "#dceaf4")], foreground=[("selected", "#202020")])
     shell = ttk.Frame(root, padding=22)
     shell.pack(fill="both", expand=True)
     ttk.Label(shell, text="对局分析", style="Title.TLabel").pack(anchor="w")
-    ttk.Label(shell, text="离线分析与实时战绩独立显示", style="Muted.TLabel").pack(anchor="w", pady=(3,10))
+    ttk.Label(shell, text="R17 原版五路总览 · R68 数据分析", style="Muted.TLabel").pack(anchor="w", pady=(3,10))
     opening_info = tk.StringVar(value="开局分析摘要：导入阵容数据后，这里同步显示分路结论、阵容协同与发力阶段。")
     live_panel_ref = {"panel": None}
     ttk.Label(shell, textvariable=opening_info, wraplength=900, justify="left").pack(anchor="w", pady=(0,10))
@@ -107,6 +108,7 @@ def launch(smoke_output=None):
     def render(doc):
         state["doc"] = doc
         source.set("数据来源：" + doc["origin"])
+        dashboard.set_document(doc)
         for side, tree in trees.items():
             tree.delete(*tree.get_children())
             for p in doc["teams"][side]:
@@ -178,6 +180,10 @@ def launch(smoke_output=None):
     ttk.Label(shell,textvariable=source,style="Muted.TLabel").pack(anchor="w",pady=(15,4))
     tab = ttk.Notebook(shell)
     tab.pack(fill="both",expand=True,pady=(4,10))
+    dashboard = R17Dashboard(tab, on_import=select_result, on_analyze=select_roster,
+                             on_detail=lambda: tab.select(lanes_frame),
+                             on_page=lambda idx: tab.select(idx) if idx < len(tab.tabs()) else None)
+    tab.add(dashboard.frame, text="对局总览")
     for side,title in (("ally","我方队伍"),("enemy","对方队伍")):
         frame=ttk.Frame(tab,padding=8)
         tab.add(frame,text=title)
