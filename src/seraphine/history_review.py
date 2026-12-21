@@ -253,6 +253,20 @@ def review_match(anchor_value: Any, history_value: Any) -> dict:
                 ],
             },
         })
+    # Relative ranks compare only the ten participants in this imported match.
+    # Missing history metrics are excluded, never coerced to zero.
+    for metric in ("kda_average", "win_rate", "cs_per_min_average"):
+        available = [(p["history"][metric], p) for p in players if p["history"][metric] is not None]
+        available.sort(key=lambda item: item[0], reverse=True)
+        previous_value = None
+        previous_rank = 0
+        for index, (value, player) in enumerate(available, start=1):
+            rank = previous_rank if value == previous_value else index
+            player["history"].setdefault("relative_ranks", {})[metric] = {"rank": rank, "out_of": len(available)}
+            previous_value, previous_rank = value, rank
+        for player in players:
+            player["history"].setdefault("relative_ranks", {}).setdefault(metric, None)
+
     return {
         "format": "seraphine-post-match-review-r53",
         "source": "imported Riot Match-V5 JSON; offline analysis",
