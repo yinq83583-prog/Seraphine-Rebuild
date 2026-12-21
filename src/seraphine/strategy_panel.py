@@ -7,6 +7,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 from .recovered.strategy_analysis import build_strategy_payload
 from .recovered.draft_strategy import build_draft_strategy_payload
+from .recovered.team_synergy import analyze_team_synergy, phase_curve
 
 class StrategyPanel:
     def __init__(self,parent):
@@ -97,6 +98,13 @@ class StrategyPanel:
         lines += [f'  {k}：{v}' for k,v in timing["scores"].items()]
         teamfight=result["teamfight"]
         lines += ["","【团战风格】",teamfight["summary"]]
+        synergy=analyze_team_synergy(result.get("team",[]))
+        lines += ["","【阵容协同】",synergy["notice"],"数据覆盖："+str(synergy["coverage_percent"])+"%"]
+        lines += ["优势："+x for x in synergy["strengths"]]
+        lines += ["风险："+x for x in synergy["risks"]]
+        curve=phase_curve(result.get("team",[]))
+        lines += ["","【阵容发力曲线】","峰值："+curve["peak_phase"]]
+        lines += [f'  {phase}：{curve["scores"].get(phase,0)}（覆盖 {curve["coverage"].get(phase,0)} 人）' for phase in curve["phases"]]
         lines += ["","【装备建议】",result["item_recommendations"]["status"]["message"]]
         for item in result["item_recommendations"]["items"]:
             lines.append(f'  {item["item_name"]}：{item["reason"]}')
