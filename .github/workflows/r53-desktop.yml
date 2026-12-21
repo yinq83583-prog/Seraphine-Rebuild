@@ -49,5 +49,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Seraphine_R54_Windows_x64
-          path: dist/Seraphine_R53.exe
+          path: dist/Seraphine_R54.exe
           if-no-files-found: error
