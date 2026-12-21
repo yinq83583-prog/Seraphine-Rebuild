@@ -37,7 +37,7 @@ def original_module_pyc_bytes(
     """Decode one exact original pyc archive member from its gzip/base64 envelope."""
     filename = _MODULE_FILES.get(module_name) or _EXTERNAL_MODULE_FILES.get(module_name)
     if filename is None:
-        raise KeyError(f"No embedded or external R17 module registered: {module_name}")
+        raise KeyError(f"No embedded R17 module (or external recovery file) registered: {module_name}")
     if recovery_dir is None:
         repo_root = Path(__file__).resolve().parents[3]
         recovery_dir = repo_root / "recovery-input"
