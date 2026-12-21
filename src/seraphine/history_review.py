@@ -189,8 +189,18 @@ def _recent_trend(samples):
     for key in ("kda", "win_rate", "cs_per_min"):
         before, after = previous[key], recent[key]
         changes[key] = round(after - before, 2) if before is not None and after is not None else None
+    series = []
+    for _, player, match in dated[-10:]:
+        cs, jungle = player["stats"]["totalMinionsKilled"], player["stats"]["neutralMinionsKilled"]
+        series.append({
+            "date": _,
+            "kda": _ratio(player["stats"]["kills"], player["stats"]["deaths"], player["stats"]["assists"]),
+            "win": player["win"],
+            "cs_per_min": round((cs + jungle) / (match["duration"] / 60), 2) if cs is not None and jungle is not None else None,
+        })
     return {"confidence": "comparative", "sample_count": len(dated),
             "previous_five": previous, "recent_five": recent, "change": changes,
+            "recent_series": series,
             "notice": "最近 5 场与此前 5 场比较；仅描述变化，不代表因果关系。"}
 
 
