@@ -1,4 +1,4 @@
-name: R55 Windows x64 desktop
+name: R56 Windows x64 desktop
 on:
   workflow_dispatch:
   push:
@@ -15,7 +15,9 @@ on:
       - 'tests/test_history_review_r53.py'
       - 'tests/test_static_catalog_r55.py'
       - 'tests/test_strategy_analysis_r56.py'
+      - 'README_R56.md'
       - 'src/seraphine/recovered/strategy_analysis.py'
+      - 'src/seraphine/strategy_panel.py'
       - 'src/seraphine/static_catalog.py'
       - 'src/seraphine/static_catalog_panel.py'
       - 'README_R55.md'
@@ -29,7 +31,7 @@ jobs:
         with:
           python-version: '3.12'
           architecture: x64
-      - name: R51 R52 R53 R55 regression tests
+      - name: R51 R52 R53 R55 R56 regression tests
         shell: pwsh
         run: |
           $env:PYTHONPATH = "src"
@@ -46,17 +48,17 @@ jobs:
         shell: pwsh
         run: |
           python -m pip install pyinstaller==6.12.0
-          python -m PyInstaller --noconfirm --clean --onefile --windowed --paths src --name Seraphine_R55 desktop_entry.py
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --paths src --name Seraphine_R56 desktop_entry.py
       - name: Frozen GUI creation smoke test
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath .\dist\Seraphine_R55.exe -ArgumentList '--gui-smoke --export gui-output.json' -PassThru
+          $p = Start-Process -FilePath .\dist\Seraphine_R56.exe -ArgumentList '--gui-smoke --export gui-output.json' -PassThru
           if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "GUI smoke timed out" }
           if ($p.ExitCode -ne 0 -or -not (Test-Path gui-output.json)) { throw "GUI failed" }
           $gui = Get-Content gui-output.json -Raw | ConvertFrom-Json
-          if ($gui.gui_smoke -ne $true -or $gui.tabs -ne 6 -or $gui.live_connected -ne $false) { throw "Wrong GUI output" }
+          if ($gui.gui_smoke -ne $true -or $gui.tabs -ne 7 -or $gui.live_connected -ne $false) { throw "Wrong GUI output" }
       - uses: actions/upload-artifact@v4
         with:
-          name: Seraphine_R55_Windows_x64
+          name: Seraphine_R56_Windows_x64
           path: dist/Seraphine_R55.exe
           if-no-files-found: error
