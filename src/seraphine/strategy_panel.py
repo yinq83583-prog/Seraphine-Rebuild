@@ -117,6 +117,24 @@ class StrategyPanel:
             lines.append(f'  {item["item_name"]}：{item["reason"]}')
         if not result["lane_matchups"]:
             lines += ["","没有提供分路对比样本，暂不生成对线优劣结论。"]
+        team=result.get("team",[])
+        if team:
+            lines += ["","【逐人优劣势与应对】"]
+            for player in team:
+                if not isinstance(player,dict): continue
+                name=player.get("name") or player.get("champion") or "未知玩家"
+                lane=player.get("position") or player.get("role") or "未知分路"
+                lines.append(f"{lane} · {name}")
+                strengths=player.get("strengths") or player.get("advantages") or []
+                weaknesses=player.get("weaknesses") or player.get("disadvantages") or []
+                response=player.get("responsePlan") or player.get("response_plan") or player.get("counterPlan")
+                items=player.get("recommendedItems") or player.get("items") or player.get("build")
+                if isinstance(strengths,str): strengths=[strengths]
+                if isinstance(weaknesses,str): weaknesses=[weaknesses]
+                lines.append("  优势："+("；".join(map(str,strengths)) if strengths else "数据不足"))
+                lines.append("  劣势："+("；".join(map(str,weaknesses)) if weaknesses else "数据不足"))
+                if response: lines.append("  应对："+(str(response) if isinstance(response,str) else json.dumps(response,ensure_ascii=False)))
+                if items: lines.append("  装备："+(str(items) if isinstance(items,str) else json.dumps(items,ensure_ascii=False)))
         return "\n".join(lines)
 
     def export(self):
