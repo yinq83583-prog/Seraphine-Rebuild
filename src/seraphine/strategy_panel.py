@@ -54,6 +54,7 @@ class StrategyPanel:
                         doc["ally_roster"],doc["enemy_roster"],
                         item_dataset=doc.get("item_dataset"),patch=doc.get("patch"),
                         enemy_threat_tags=doc.get("enemy_threat_tags",[]))
+                    analysis_team=doc["ally_roster"]
                 else:
                     result=build_strategy_payload(
                         lane_pairs=[(x[0],x[1]) for x in lane_pairs if isinstance(x,list) and len(x)==2],
@@ -61,8 +62,8 @@ class StrategyPanel:
                         live_item_dataset=doc.get("item_dataset"),
                         expected_patch=doc.get("patch"),
                         enemy_threat_tags=doc.get("enemy_threat_tags",[]))
-                    team=doc["ally_roster"]
-                result["team"]=team
+                    analysis_team=team
+                result["team"]=analysis_team
                 self.events.put((True,(doc,result)))
             except Exception as exc:self.events.put((False,f"{type(exc).__name__}: {exc}"))
         threading.Thread(target=worker,daemon=True).start()
