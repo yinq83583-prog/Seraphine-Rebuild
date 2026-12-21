@@ -1,0 +1,85 @@
+"""Catalog and validation helpers for exact R17 frozen modules."""
+from __future__ import annotations
+
+import importlib.util
+import marshal
+import types
+from pathlib import Path
+from typing import Any
+
+from .module_loader import decode_embedded_pyc, load_pyc_module
+
+_MODULE_FILES = {
+    "app.lol.analysis": "app_lol_analysis.pyc.gz.b64",
+    "app.lol.analysis_service": "app_lol_analysis_service.pyc.gz.b64",
+    "app.lol.prediction": "app_lol_prediction.pyc.gz.b64",
+    "app.lol.champions": "app_lol_champions.pyc.gz.b64",
+    "app.lol.champion_info": "app_lol_champion_info.pyc.gz.b64",
+    "app.components.analysis_bar": "app_components_analysis_bar.pyc.gz.b64",
+    "app.components.analysis_overlay": "app_components_analysis_overlay.pyc.gz.b64",
+}
+
+
+def available_original_modules() -> tuple[str, ...]:
+    """Return the original R17 modules preserved in recovery-input."""
+    return tuple(_MODULE_FILES)
+
+
+def original_module_pyc_bytes(
+    module_name: str,
+    recovery_dir: str | Path | None = None,
+) -> bytes:
+    """Decode one exact original pyc archive member from its gzip/base64 envelope."""
+    try:
+        filename = _MODULE_FILES[module_name]
+    except KeyError as exc:
+        raise KeyError(f"No embedded R17 module registered: {module_name}") from exc
+    if recovery_dir is None:
+        repo_root = Path(__file__).resolve().parents[3]
+        recovery_dir = repo_root / "recovery-input"
+    return decode_embedded_pyc(Path(recovery_dir) / filename)
+
+
+def inspect_original_module(
+    module_name: str,
+    recovery_dir: str | Path | None = None,
+) -> dict[str, Any]:
+    """Validate and inspect a recovered module without importing Qt/game dependencies."""
+    pyc = original_module_pyc_bytes(module_name, recovery_dir)
+    if len(pyc) < 16:
+        raise ImportError(f"Truncated original module: {module_name}")
+    if pyc[:4] != importlib.util.MAGIC_NUMBER:
+        raise ImportError(
+            f"Python magic mismatch for {module_name}: "
+            f"{pyc[:4].hex()} != {importlib.util.MAGIC_NUMBER.hex()}"
+        )
+    code = marshal.loads(pyc[16:])
+    if not isinstance(code, types.CodeType):
+        raise ImportError(f"Original module payload is not a code object: {module_name}")
+    return {
+        "module_name": module_name,
+        "bytecode_magic": pyc[:4].hex(),
+        "bytecode_size": len(pyc),
+        "code_name": code.co_name,
+        "filename": code.co_filename,
+        "top_level_names": tuple(code.co_names),
+        "code_object": code,
+    }
+
+
+def load_original_module(
+    module_name: str,
+    recovery_dir: str | Path | None = None,
+) -> types.ModuleType:
+    """Execute an exact original module under its original import name.
+
+    This is intended for the matching original application runtime where the
+    original PyQt and app dependencies are installed. Use inspect_original_module
+    in recovery tooling that must not import those runtime dependencies.
+    """
+    pyc = original_module_pyc_bytes(module_name, recovery_dir)
+    return load_pyc_module(
+        module_name,
+        pyc,
+        filename=f"{module_name.replace('.', '/')}.py [recovered R17 pyc]",
+    )
