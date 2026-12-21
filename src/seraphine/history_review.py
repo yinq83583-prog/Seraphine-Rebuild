@@ -156,6 +156,7 @@ def review_match(anchor_value: Any, history_value: Any) -> dict:
             "tag_line": current["tag_line"],
             "champion": current["champion"],
             "position": current["position"],
+            "team_id": current["team_id"],
             "current": {
                 "kda": _ratio(current["stats"]["kills"], current["stats"]["deaths"], current["stats"]["assists"]),
                 "kills": current["stats"]["kills"], "deaths": current["stats"]["deaths"],
