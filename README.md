@@ -25,6 +25,9 @@
 - `src/seraphine/recovered/module_catalog.py`：原版模块目录、字节码校验与按原模块名加载工具。
 - `docs/R34_ORIGINAL_MODULE_ARCHIVE.md`：R17 原始模块归档说明。
 - `docs/R33_RUNTIME_FACADE.md`：运行时入口与接入边界说明。
+- `docs/R35_STRATEGY_ANALYSIS.md`：证据驱动的对线、团战和阵容发力期策略层。
+- `docs/R36_MATCH_REPORT_RECOVERY.md`：原版 match_report 从 PYZ 精确提取的记录。
+- `tools/extract_r17_modules.py`：从原始 EXE 可复现提取九个原版 Python 3.12 模块。
 - `docs/R17_ANALYSIS_RULES.md`：按原始字节码核对的实力分、马等分档、段位及分路规则。
 - `recovery-input/`：保存从原始 R17 PyInstaller 包提取的 Python 3.12 原始字节码封装，包括 analysis、analysis_service、analysis_bar、analysis_overlay、prediction。
 - `tools/disassemble_recovered.py`：在 Python 3.12 云端恢复字节码并生成反汇编。
