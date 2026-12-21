@@ -123,6 +123,45 @@ def _ratio(kills, deaths, assists):
         return None
     return round((kills + assists) / max(deaths, 1), 2)
 
+def _performance_profile(sample_count, kda_average, win_rate, cs_per_min_average):
+    """Conservative descriptive heuristics; never claim causal matchup advantage."""
+    if sample_count < 5:
+        return {
+            "confidence": "low_sample",
+            "strengths": [],
+            "weaknesses": [],
+            "response_plan": ["至少积累 5 场同版本、同队列历史数据后再判断个人稳定优势。"],
+            "notice": f"仅 {sample_count} 场有效样本，暂不生成个人强弱结论。",
+        }
+    strengths, weaknesses, plan = [], [], []
+    if kda_average is not None:
+        if kda_average >= 4.0:
+            strengths.append("历史 KDA 表现较好")
+        elif kda_average < 2.0:
+            weaknesses.append("历史 KDA 偏低")
+            plan.append("优先降低无收益阵亡，避免单人先手和无视野接团。")
+    if win_rate is not None:
+        if win_rate >= 55.0:
+            strengths.append("同版本同队列历史胜率较高")
+        elif win_rate < 45.0:
+            weaknesses.append("同版本同队列历史胜率偏低")
+            plan.append("复盘失败对局的阵容选择、目标交换和中期决策。")
+    if cs_per_min_average is not None:
+        if cs_per_min_average >= 7.0:
+            strengths.append("历史补刀效率较高")
+        elif cs_per_min_average < 5.0:
+            weaknesses.append("历史补刀效率有提升空间")
+            plan.append("优先练习安全补刀与回线节奏，避免为无把握换血损失兵线。")
+    if not strengths and not weaknesses:
+        plan.append("当前指标未达到明显强弱阈值，结合具体对局录像和分路样本判断。")
+    return {
+        "confidence": "sample_based",
+        "strengths": strengths,
+        "weaknesses": weaknesses,
+        "response_plan": plan,
+        "notice": "仅为历史统计描述，不代表英雄克制或单局结果预测。",
+    }
+
 def review_match(anchor_value: Any, history_value: Any) -> dict:
     """Review all ten anchor participants against same-patch/same-queue history."""
     anchor = _match_doc(anchor_value)
@@ -203,6 +242,7 @@ def review_match(anchor_value: Any, history_value: Any) -> dict:
                 "cs_per_min_average": round(sum(cs_rates) / len(cs_rates), 2) if cs_rates else None,
                 "champion_samples": dict(sorted(champion_counts.items(), key=lambda kv: (-kv[1], kv[0]))[:5]),
                 "same_lane_matchups": matchup_samples[:8],
+                "performance_profile": _performance_profile(len(samples), round(sum(valid_kdas) / len(valid_kdas), 2) if valid_kdas else None, round(sum(wins) / len(wins) * 100, 1) if wins else None, round(sum(cs_rates) / len(cs_rates), 2) if cs_rates else None),
                 "same_champion_item_samples": [
                     {"item_id": item, "appearances": count}
                     for item, count in sorted(item_counts.items(), key=lambda kv: (-kv[1], kv[0]))[:6]
