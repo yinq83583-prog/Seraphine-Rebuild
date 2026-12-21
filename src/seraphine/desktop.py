@@ -73,6 +73,7 @@ def launch(smoke_output=None):
     ttk.Label(shell, text="对局分析", style="Title.TLabel").pack(anchor="w")
     ttk.Label(shell, text="离线分析与实时战绩独立显示", style="Muted.TLabel").pack(anchor="w", pady=(3,10))
     opening_info = tk.StringVar(value="开局分析摘要：导入阵容数据后，这里同步显示分路结论、阵容协同与发力阶段。")
+    live_panel_ref = {"panel": None}
     ttk.Label(shell, textvariable=opening_info, wraplength=900, justify="left").pack(anchor="w", pady=(0,10))
     def update_opening_info(payload):
         lanes = payload.get("lane_matchups", [])
@@ -81,6 +82,8 @@ def launch(smoke_output=None):
         synergy = analyze_team_synergy(team)
         curve = phase_curve(team)
         opening_info.set(f"开局分析摘要：{lane_text}。阵容协同覆盖 {synergy['coverage_percent']}%；发力峰值：{curve['peak_phase']}。具体样本、风险和打法请查看“阵容策略分析”。")
+        if live_panel_ref["panel"] is not None:
+            live_panel_ref["panel"].set_strategy_summary(payload)
     toolbar = ttk.Frame(shell)
     toolbar.pack(fill="x")
     state = {"doc": None, "busy": False}
@@ -187,6 +190,7 @@ def launch(smoke_output=None):
         lane.column(c,width=150)
     lane.pack(fill="both",expand=True)
     live = LivePanel(tab)
+    live_panel_ref["panel"] = live
     tab.add(live.frame, text="实时战绩")
     history = HistoryPanel(tab)
     tab.add(history.frame, text="赛后复盘")
