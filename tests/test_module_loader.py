@@ -164,7 +164,7 @@ def test_load_original_match_report_from_recovery_kit_pyc(tmp_path):
         "exec",
     )
     pyc_path = tmp_path / "app_lol_match_report.pyc"
-    pyc_path.write_bytes(importlib.util.MAGIC_NUMBER + b"\\0" * 12 + marshal.dumps(code))
+    pyc_path.write_bytes(importlib.util.MAGIC_NUMBER + bytes(12) + marshal.dumps(code))
     module = load_original_match_report(pyc_path)
     assert module.buildDetailedMessages() == ["original-report"]
     assert module.laneAdvice() == "lane-plan"
