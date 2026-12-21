@@ -50,7 +50,7 @@ jobs:
         with:
           python-version: '3.12'
           architecture: x64
-      - name: R51 R52 R53 R55 R56 R57 R58 R59 R60 R61 R62 R65 regression tests
+      - name: R51 R52 R53 R55 R56 R57 R58 R59 R60 R61 R62 R63 R64 R65 regression tests
         shell: pwsh
         run: |
           $env:PYTHONPATH = "src"
@@ -59,7 +59,6 @@ jobs:
           python -m unittest discover -s tests -p 'test_live_client_r52.py' -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m unittest discover -s tests -p 'test_history_review_r53.py' -v
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m unittest discover -s tests -p 'test_static_catalog_r55.py' -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -76,6 +75,7 @@ jobs:
           python -m unittest discover -s tests -p 'test_league_client_r62.py' -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m unittest discover -s tests -p 'test_lcu_draft_integration_r63.py' -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Compile desktop modules
         shell: pwsh
         run: |
