@@ -1,0 +1,186 @@
+"""Post-match history review for imported Riot Match-V5 JSON.
+
+Offline only. Joins participants by exact PUUID and filters history to the
+anchor match's same major.minor patch and queue. Never joins by display name.
+"""
+from __future__ import annotations
+import math
+from collections import defaultdict
+from typing import Any
+
+MAX_MATCHES = 500
+MAX_PLAYERS_PER_MATCH = 10
+POSITIONS = {"TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY", "INVALID", ""}
+ 
+class HistoryFormatError(ValueError):
+    pass
+
+def _finite_number(value, *, integer=False):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if not math.isfinite(value) or value < 0:
+        return None
+    if integer and int(value) != value:
+        return None
+    return int(value) if integer else float(value)
+
+def _nonempty(value, limit=160):
+    if not isinstance(value, str) or not value.strip():
+        return None
+    return value.strip()[:limit]
+
+def _match_doc(value: Any) -> dict:
+    if not isinstance(value, dict):
+        raise HistoryFormatError("每场比赛必须是 JSON 对象。")
+    # Accept either a raw Match-V5 response or a wrapper with a match field.
+    if isinstance(value.get("match"), dict):
+        value = value["match"]
+    if not isinstance(value.get("info"), dict):
+        raise HistoryFormatError("缺少 Match-V5 info 对象。")
+    info = value["info"]
+    version = _nonempty(info.get("gameVersion"), 40)
+    if not version or not version.split(".")[0].isdigit() or len(version.split(".")) < 2:
+        raise HistoryFormatError("比赛缺少有效 gameVersion。")
+    patch = ".".join(version.split(".")[:2])
+    queue_id = _finite_number(info.get("queueId"), integer=True)
+    if queue_id is None:
+        raise HistoryFormatError("比赛缺少有效 queueId。")
+    participants = info.get("participants")
+    if not isinstance(participants, list) or not 1 <= len(participants) <= MAX_PLAYERS_PER_MATCH:
+        raise HistoryFormatError("participants 数量无效。")
+    metadata = value.get("metadata")
+    match_id = _nonempty(metadata.get("matchId"), 100) if isinstance(metadata, dict) else None
+    if not match_id:
+        match_id = _nonempty(info.get("gameId"), 100)
+    if not match_id:
+        raise HistoryFormatError("比赛缺少 matchId/gameId，无法可靠去重。")
+    rows, seen = [], set()
+    for p in participants:
+        if not isinstance(p, dict):
+            raise HistoryFormatError("participant 必须为对象。")
+        puuid = _nonempty(p.get("puuid"), 256)
+        if not puuid or puuid in seen:
+            raise HistoryFormatError("每场比赛必须包含唯一且非空的 participant PUUID。")
+        seen.add(puuid)
+        position = _nonempty(p.get("teamPosition"), 24) or _nonempty(p.get("individualPosition"), 24) or ""
+        if position not in POSITIONS:
+            position = ""
+        stats = {}
+        for key in ("kills", "deaths", "assists", "totalMinionsKilled", "neutralMinionsKilled", "goldEarned", "totalDamageDealtToChampions"):
+            stats[key] = _finite_number(p.get(key), integer=True)
+        win = p.get("win") if isinstance(p.get("win"), bool) else None
+        items = []
+        for i in range(7):
+            item = _finite_number(p.get(f"item{i}"), integer=True)
+            if item is not None:
+                items.append(item)
+        rows.append({
+            "puuid": puuid,
+            "riot_id": _nonempty(p.get("riotIdGameName"), 80),
+            "tag_line": _nonempty(p.get("riotIdTagline"), 32),
+            "champion": _nonempty(p.get("championName"), 80),
+            "position": position,
+            "team_id": _finite_number(p.get("teamId"), integer=True),
+            "win": win,
+            "stats": stats,
+            "items": items,
+        })
+    duration = _finite_number(info.get("gameDuration"))
+    if duration is None or duration <= 0:
+        raise HistoryFormatError("比赛时长无效。")
+    return {
+        "match_id": match_id,
+        "patch": patch,
+        "game_version": version,
+        "queue_id": queue_id,
+        "game_mode": _nonempty(info.get("gameMode"), 40),
+        "duration": duration,
+        "game_creation": _finite_number(info.get("gameCreation"), integer=True),
+        "participants": rows,
+    }
+
+def load_match_documents(value: Any) -> list[dict]:
+    """Normalize one match, a list, or {'matches': [...]} without guessing."""
+    if isinstance(value, dict) and isinstance(value.get("matches"), list):
+        values = value["matches"]
+    elif isinstance(value, list):
+        values = value
+    else:
+        values = [value]
+    if not 1 <= len(values) <= MAX_MATCHES:
+        raise HistoryFormatError(f"比赛数量必须在 1 到 {MAX_MATCHES} 场之间。")
+    normalized = [_match_doc(v) for v in values]
+    ids = [m["match_id"] for m in normalized]
+    if len(ids) != len(set(ids)):
+        raise HistoryFormatError("导入数据包含重复 matchId。")
+    return normalized
+
+def _ratio(kills, deaths, assists):
+    if kills is None or deaths is None or assists is None:
+        return None
+    return round((kills + assists) / max(deaths, 1), 2)
+
+def review_match(anchor_value: Any, history_value: Any) -> dict:
+    """Review all ten anchor participants against same-patch/same-queue history."""
+    anchor = _match_doc(anchor_value)
+    history = load_match_documents(history_value)
+    eligible = [
+        m for m in history
+        if m["match_id"] != anchor["match_id"]
+        and m["patch"] == anchor["patch"]
+        and m["queue_id"] == anchor["queue_id"]
+    ]
+    players = []
+    for current in anchor["participants"]:
+        samples = []
+        for match in eligible:
+            found = next((p for p in match["participants"] if p["puuid"] == current["puuid"]), None)
+            if found is not None:
+                samples.append(found)
+        kdas = [_ratio(p["stats"]["kills"], p["stats"]["deaths"], p["stats"]["assists"]) for p in samples]
+        valid_kdas = [v for v in kdas if v is not None]
+        wins = [p["win"] for p in samples if p["win"] is not None]
+        cs_rates = []
+        for p, match in zip(samples, [m for m in eligible if any(x["puuid"] == current["puuid"] for x in m["participants"])]):
+            cs = p["stats"]["totalMinionsKilled"]
+            jungle = p["stats"]["neutralMinionsKilled"]
+            if cs is not None and jungle is not None:
+                cs_rates.append(round((cs + jungle) / (match["duration"] / 60), 2))
+        champion_counts = defaultdict(int)
+        for p in samples:
+            if p["champion"]:
+                champion_counts[p["champion"]] += 1
+        players.append({
+            "puuid": current["puuid"],
+            "riot_id": current["riot_id"],
+            "tag_line": current["tag_line"],
+            "champion": current["champion"],
+            "position": current["position"],
+            "current": {
+                "kda": _ratio(current["stats"]["kills"], current["stats"]["deaths"], current["stats"]["assists"]),
+                "kills": current["stats"]["kills"], "deaths": current["stats"]["deaths"],
+                "assists": current["stats"]["assists"], "win": current["win"],
+                "items": current["items"],
+            },
+            "history": {
+                "sample_count": len(samples),
+                "kda_average": round(sum(valid_kdas) / len(valid_kdas), 2) if valid_kdas else None,
+                "win_rate": round(sum(wins) / len(wins) * 100, 1) if wins else None,
+                "cs_per_min_average": round(sum(cs_rates) / len(cs_rates), 2) if cs_rates else None,
+                "champion_samples": dict(sorted(champion_counts.items(), key=lambda kv: (-kv[1], kv[0]))[:5]),
+            },
+        })
+    return {
+        "format": "seraphine-post-match-review-r53",
+        "source": "imported Riot Match-V5 JSON; offline analysis",
+        "anchor": {"match_id": anchor["match_id"], "patch": anchor["patch"],
+                   "game_version": anchor["game_version"], "queue_id": anchor["queue_id"],
+                   "game_mode": anchor["game_mode"], "duration": anchor["duration"]},
+        "filter": {"same_patch": anchor["patch"], "same_queue_id": anchor["queue_id"],
+                   "exact_puuid": True, "excluded_anchor_match": True},
+        "eligible_history_match_count": len(eligible),
+        "players": players,
+        "availability": {"live_data": False, "historical_data": True,
+                         "patch_mixing": False, "queue_mixing": False,
+                         "name_based_identity": False},
+    }
