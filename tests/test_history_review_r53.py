@@ -122,6 +122,19 @@ class HistoryReviewTests(unittest.TestCase):
         self.assertIn("同版本同队列历史胜率较高",profile["strengths"])
         self.assertIn("历史 KDA 表现较好",profile["strengths"])
         self.assertTrue(profile["response_plan"])
+    def test_relative_ranks_compare_only_available_player_history(self):
+        anchor=match("anchor")
+        history=[match(f"rank-{i}",kills=8,deaths=2,assists=4) for i in range(5)]
+        result=review_match(anchor,history)
+        by_id={p["puuid"]:p for p in result["players"]}
+        best=by_id["player-0"]["history"]["relative_ranks"]
+        self.assertEqual(best["kda_average"],{"rank":1,"out_of":10})
+        other=by_id["player-1"]["history"]["relative_ranks"]
+        self.assertEqual(other["kda_average"]["rank"],2)
+        self.assertEqual(other["kda_average"]["out_of"],10)
+        self.assertIsNotNone(best["win_rate"])
+        self.assertIsNotNone(best["cs_per_min_average"])
+
     def test_champion_sample_distribution(self):
         anchor=match("anchor")
         h1=match("h1",champion="Ahri")
