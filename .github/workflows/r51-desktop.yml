@@ -1,18 +1,13 @@
 name: R51 Windows x64 desktop
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - 'src/seraphine/offline_runtime.py'
-      - 'src/seraphine/desktop.py'
-      - 'desktop_entry.py'
-      - 'tests/test_offline_desktop_r51.py'
-      - '.github/workflows/r51-desktop.yml'
 jobs:
   build:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 8acfd1ef5e78d8b79f8c4f19a810fcaf6ea55c0e
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
