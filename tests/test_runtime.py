@@ -63,3 +63,34 @@ def test_team_evaluation_is_passed_through_unchanged():
     )
     runtime = R17Runtime(original)
     assert runtime.analyze_team(players) is expected
+
+
+def test_runtime_integrates_optional_strategy_without_replacing_original_analysis():
+    original_result = {
+        "ally": [], "enemy": [], "sortedAlly": [], "sortedEnemy": [],
+        "lanes": [], "players": [], "mvp": None, "weakest": None,
+    }
+    original = SimpleNamespace(
+        analyze=lambda ally, enemy: original_result,
+        analyzeTeam=lambda players: list(players),
+    )
+    runtime = R17Runtime(original)
+    ally = _team("ally")
+    enemy = _team("enemy")
+    result = runtime.analyze_match(
+        ally, enemy,
+        strategy_context={
+            "lane_pairs": [
+                ({"name": "A", "games": 12, "winRate": 60, "kda": 3},
+                 {"name": "B", "games": 11, "winRate": 45, "kda": 2})
+            ],
+            "team": [
+                {"name": "A", "powerTiming": {"前期": 1, "中期": 2, "后期": 0},
+                 "teamfightTags": ["engage"]}
+            ],
+        },
+    )
+    assert result["analysis"] is original_result
+    assert result["strategy"]["lane_plans"][0]["posture"] == "主动争取优势"
+    assert result["strategy"]["power_timing"]["peak_phase"] == "中期"
+    assert result["strategy"]["teamfight"]["style"] == "强开团"
