@@ -6,6 +6,7 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 from .recovered.strategy_analysis import build_strategy_payload
+from .recovered.draft_strategy import build_draft_strategy_payload
 
 class StrategyPanel:
     def __init__(self,parent):
@@ -47,12 +48,18 @@ class StrategyPanel:
                 team=doc.get("team",[])
                 if not isinstance(lane_pairs,list) or not isinstance(team,list):
                     raise ValueError("lane_pairs 和 team 必须是数组。")
-                result=build_strategy_payload(
-                    lane_pairs=[(x[0],x[1]) for x in lane_pairs if isinstance(x,list) and len(x)==2],
-                    team=team,
-                    live_item_dataset=doc.get("item_dataset"),
-                    expected_patch=doc.get("patch"),
-                    enemy_threat_tags=doc.get("enemy_threat_tags",[]))
+                if isinstance(doc.get("ally_roster"),list) and isinstance(doc.get("enemy_roster"),list):
+                    result=build_draft_strategy_payload(
+                        doc["ally_roster"],doc["enemy_roster"],
+                        item_dataset=doc.get("item_dataset"),patch=doc.get("patch"),
+                        enemy_threat_tags=doc.get("enemy_threat_tags",[]))
+                else:
+                    result=build_strategy_payload(
+                        lane_pairs=[(x[0],x[1]) for x in lane_pairs if isinstance(x,list) and len(x)==2],
+                        team=team,
+                        live_item_dataset=doc.get("item_dataset"),
+                        expected_patch=doc.get("patch"),
+                        enemy_threat_tags=doc.get("enemy_threat_tags",[]))
                 self.events.put((True,(doc,result)))
             except Exception as exc:self.events.put((False,f"{type(exc).__name__}: {exc}"))
         threading.Thread(target=worker,daemon=True).start()
@@ -80,7 +87,7 @@ class StrategyPanel:
 
     @staticmethod
     def format_result(result):
-        lines=["【分路对比】"]
+        lines=["【阵容完整性】",result.get("notice","仅分析已提供的数据。"),"", "【分路对比】"]
         for row,plan in zip(result["lane_matchups"],result["lane_plans"]):
             lines.append(f'{row["ally"]} vs {row["enemy"]}：{row["verdict"]}（样本 {row["sample"]["ally"]}/{row["sample"]["enemy"]}，置信度 {row["confidence"]}）')
             lines.extend("  · "+x for x in plan["actions"])
