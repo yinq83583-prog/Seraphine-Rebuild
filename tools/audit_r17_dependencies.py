@@ -13,7 +13,6 @@ import marshal
 import pathlib
 import struct
 import zlib
-from collections import defaultdict
 from typing import Any
 
 COOKIE = b"MEI\014\013\012\013\016"
@@ -87,23 +86,27 @@ def _walk_code(code: Any):
 
 
 def imports_from_code(code: Any) -> list[dict[str, Any]]:
+    """Read IMPORT_NAME operands from the two LOAD_CONST values immediately before it."""
     imports: set[tuple[str, int, int]] = set()
     for scope in _walk_code(code):
-        current_level = 0
-        current_fromlist = 0
-        for instruction in dis.get_instructions(scope):
-            if instruction.opname == "IMPORT_NAME":
-                imports.add((str(instruction.argval), current_level, current_fromlist))
-            elif instruction.opname == "LOAD_CONST":
-                if isinstance(instruction.argval, int):
-                    current_level = instruction.argval
-                elif isinstance(instruction.argval, tuple):
-                    current_fromlist = len(instruction.argval)
+        instructions = list(dis.get_instructions(scope))
+        for index, instruction in enumerate(instructions):
+            if instruction.opname != "IMPORT_NAME":
+                continue
+            level = 0
+            fromlist_size = 0
+            if index >= 2:
+                level_arg = instructions[index - 2]
+                fromlist_arg = instructions[index - 1]
+                if level_arg.opname == "LOAD_CONST" and isinstance(level_arg.argval, int):
+                    level = level_arg.argval
+                if fromlist_arg.opname == "LOAD_CONST" and isinstance(fromlist_arg.argval, tuple):
+                    fromlist_size = len(fromlist_arg.argval)
+            imports.add((str(instruction.argval), level, fromlist_size))
     return [
         {"name": name, "level": level, "fromlist_size": fromlist_size}
         for name, level, fromlist_size in sorted(imports)
     ]
-
 
 def build_report(pyz: bytes) -> dict[str, Any]:
     entries = pyz_toc_entries(pyz)
