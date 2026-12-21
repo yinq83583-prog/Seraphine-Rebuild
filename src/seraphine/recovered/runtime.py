@@ -11,6 +11,7 @@ from typing import Any
 
 from .module_loader import load_original_analysis
 from .unified_match_payload import build_unified_match_payload
+from .strategy_analysis import build_strategy_payload
 
 
 class R17Runtime:
@@ -58,6 +59,7 @@ class R17Runtime:
         enemy: Sequence[Mapping[str, Any]],
         *,
         no_lanes: bool = False,
+        strategy_context: Mapping[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Run original ten-player analysis and build both UI payloads."""
         if len(ally) != 5 or len(enemy) != 5:
@@ -75,11 +77,21 @@ class R17Runtime:
             max_overlay_players=self.max_overlay_players,
             no_lanes=no_lanes,
         )
-        return {
+        result = {
             "analysis": analysis,
             "presentation": presentation,
             "source": "R17 original analysis",
         }
+        if strategy_context is not None:
+            context = dict(strategy_context)
+            result["strategy"] = build_strategy_payload(
+                lane_pairs=context.get("lane_pairs", ()),
+                team=context.get("team", ally),
+                live_item_dataset=context.get("live_item_dataset"),
+                expected_patch=context.get("expected_patch"),
+                enemy_threat_tags=context.get("enemy_threat_tags", ()),
+            )
+        return result
 
     def analyze_team(self, players: Sequence[Mapping[str, Any]]) -> Any:
         """Expose the original team-only evaluator without changing its output."""
