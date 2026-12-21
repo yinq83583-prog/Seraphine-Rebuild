@@ -1,45 +1,47 @@
 # Seraphine Rebuild
 
-独立的 Seraphine 源码恢复与 Windows 构建工作区。
+独立的 Seraphine R17 恢复与 Windows 构建工作区。
 
-> 当前仓库先建立工程骨架。尚未导入原始项目源码，因此目前不能生成可运行的 EXE，也不代表原程序已恢复完成。
+> 本仓库包含恢复工具、兼容层和接口测试。它目前不是原版应用源码，也尚未产出可运行的新 EXE。
 
-## 目标
+## 当前已确认的原版结构
 
-- 保留原始项目与恢复后的源码，使用 Git 历史记录变更。
-- 整理依赖、启动入口和配置，避免凭空替换原有功能。
-- 使用 GitHub Actions 在 Windows x64 环境执行基础检查与后续打包。
-- 产物与源码分开保存；发布前记录版本、构建日志和验证结果。
+- 原版是 PyInstaller one-folder 程序，Python 3.12。
+- 原版 PYZ 包含 696 个模块。
+- `app.lol.analysis`：十人分析、马等分档和分路判断。
+- `app.lol.match_report`：个人教练建议、分路建议、团战计划、阵容发力期。
+- `app.components.analysis_bar`：分析栏与详情弹窗。
+- `app.components.analysis_overlay`：游戏内悬浮窗。
+- `app.lol.analysis_service`：对局分析服务。
 
-## 当前状态
+## 已提交的恢复工作
 
-- [x] 创建独立仓库。
-- [x] 建立基础目录与 Python 项目配置。
-- [x] 添加 Windows CI 基础检查。
-- [ ] 导入原始 Seraphine 项目文件。
-- [ ] 确认真实启动入口与 Python 版本。
-- [ ] 根据项目实际依赖配置 PyInstaller。
-- [ ] 完成 Windows x64 打包和运行验证。
+- `src/seraphine/recovered/original_result_adapter.py`：保守的马等/KDA 排序适配层。
+- `src/seraphine/recovered/player_presentation.py`：详细面板与紧凑悬浮窗数据模型。
+- `src/seraphine/recovered/match_report_bridge.py`：调用原版 match_report 的接口桥。
+- `src/seraphine/recovered/unified_match_payload.py`：统一生成详细面板和迷你悬浮窗数据。
+- `recovery-input/app_lol_analysis.pyc.gz.b64`：从 R17 原程序提取的 analysis 模块 Python 3.12 字节码（压缩封装）。
+- `tools/disassemble_recovered.py`：在 Python 3.12 云端恢复字节码并生成反汇编。
+- `.github/workflows/r17-analysis-recovery.yml`：云端恢复任务，尝试使用 pycdc 生成可读源码并上传 artifact。
 
-## 项目结构
+## CI
 
-```text
-.
-├── .github/workflows/       # CI 工作流
-├── src/seraphine/           # 应用源码（待导入）
-├── tests/                   # 自动化测试
-├── .gitignore
-├── pyproject.toml
-└── README.md
-```
+- Windows x64 Python 3.10/3.11/3.12 的源码编译与单元测试。
+- Python 3.12 原版 analysis 字节码恢复与反汇编。
+- CI 通过仅表示恢复工具和兼容层测试通过，不表示原程序已被替换或 EXE 已经构建。
 
-## 开发环境
+## 尚未完成
 
-导入源码后，先确认原项目使用的 Python 版本及依赖，再创建虚拟环境并安装依赖。不要在未核对原项目的情况下升级依赖或改写启动入口。
+- 完成原版 analysis.py 的可读源码恢复与人工核对。
+- 恢复 AnalysisBar 和 AnalysisOverlay 的可修改源码。
+- 导入/恢复完整运行时、资源、依赖和启动入口。
+- 在兼容的 PyInstaller 环境中重建 Windows x64 EXE。
+- 启动验证、游戏连接验证和悬浮窗实测。
 
 ## 构建原则
 
-1. 原始源码先单独归档，修改在独立分支进行。
-2. 每项修复对应提交，并保留可回退检查点。
-3. CI 通过不等于软件已实机验证；发布包必须另行启动验证。
-4. 不将密钥、账号凭据或个人数据提交到仓库。
+1. 不把新写的兼容代码冒充原始源码。
+2. 保留原版规则：KDA 缺失时使用原版综合实力分档，不把缺失值当作 0。
+3. 不凭空生成英雄克制、装备推荐或当前版本数据。
+4. 每个恢复点保留 Git 历史和可回退提交。
+5. 不将账号凭据或个人数据提交到仓库。
