@@ -40,7 +40,11 @@ class HistoryPanel:
         xs.pack(fill="x")
         ys.place(relx=1.0,rely=0.16,relheight=0.72,anchor="ne")
         self.tree.bind("<<TreeviewSelect>>",self.show_player_detail)
+        self.lane_summary=__import__("tkinter").StringVar(value="五路历史比较：导入本局与历史数据后显示各路样本和表现。")
+        ttk.Label(self.frame,textvariable=self.lane_summary,style="Muted.TLabel",wraplength=850,justify="left").pack(anchor="w",pady=(6,0))
         ttk.Label(self.frame,textvariable=self.detail,style="Muted.TLabel",wraplength=850,justify="left").pack(anchor="w",pady=(6,0))
+        self.trend_canvas=__import__("tkinter").Canvas(self.frame,height=112,background="#1c2a3b",highlightthickness=0)
+        self.trend_canvas.pack(fill="x",pady=(5,0))
         ttk.Label(self.frame,textvariable=self.status,style="Muted.TLabel",wraplength=850).pack(anchor="w",pady=(8,0))
         ttk.Label(self.frame,text="只统计与本局 major.minor 版本及 queueId 相同的历史比赛；精确 PUUID 匹配，不按昵称猜测。样本不足会如实显示，不生成虚构胜率或克制结论。",style="Muted.TLabel",wraplength=850).pack(anchor="w",pady=(4,0))
         self.after_id=self.frame.after(120,self.poll)
@@ -123,7 +127,13 @@ class HistoryPanel:
             self.tree.insert("","end",iid=p["puuid"],values=values)
         a=result["anchor"]
         self.meta.set(f"版本 {a['game_version']}   队列 {a['queue_id']}   同版本/队列历史比赛 {result['eligible_history_match_count']}")
-        self.status.set(f"复盘完成：{len(players)} 名玩家；每名玩家仅统计精确 PUUID 匹配到的历史场次。")
+        lane_rows=result.get("lane_comparison",[])
+        lane_bits=[]
+        lane_names={"TOP":"上路","JUNGLE":"打野","MIDDLE":"中路","BOTTOM":"下路","UTILITY":"辅助"}
+        for lane_row in lane_rows:
+            lane_bits.append(f'{lane_names.get(lane_row["lane"],lane_row["lane"])}：{lane_row["verdict"]}（蓝 {lane_row["blue"]["sample_count"] if lane_row["blue"] else 0} / 红 {lane_row["red"]["sample_count"] if lane_row["red"] else 0} 场）')
+        self.lane_summary.set("五路独立历史比较  ·  "+"；".join(lane_bits))
+        self.status.set(f"复盘完成：{len(players)} 名玩家；五路独立统计；每名玩家仅统计精确 PUUID 匹配到的历史场次。")
 
     def show_player_detail(self,event=None):
         selected=self.tree.selection()
@@ -135,6 +145,7 @@ class HistoryPanel:
         history=player["history"]
         matchups=history.get("same_lane_matchups",[])
         items=history.get("same_champion_item_samples",[])
+        mastery=history.get("champion_proficiency",[])
         parts=[]
         for m in matchups[:4]:
             if m["win_rate"] is None:
@@ -144,6 +155,7 @@ class HistoryPanel:
                 parts.append(f'{m["enemy_champion"]}：{m["win_rate"]:.1f}%（{m["games"]} 场，{reliability}）')
         matchup_text="；".join(parts) or "暂无可验证的同分路对手样本"
         item_text="、".join(f'ID {i["item_id"]}（{i["appearances"]} 次）' for i in items[:5]) or "暂无同英雄装备样本"
+        mastery_text="；".join(f'{m["champion"]} {m["games"]}场 胜率 {self.cell(m["win_rate"])}% KDA {self.cell(m["average_kda"])}'+("（样本可参考）" if m["confidence"]=="sample_based" else "（样本少）") for m in mastery[:5]) or "暂无英雄熟练度样本"
         profile=history.get("performance_profile",{})
         strengths="、".join(profile.get("strengths",[])) or "暂无可确认优势"
         weaknesses="、".join(profile.get("weaknesses",[])) or "暂无可确认弱项"
@@ -161,9 +173,38 @@ class HistoryPanel:
             f'【个人表现】{confidence}（{history.get("sample_count",0)} 场）\n'
             f'优势：{strengths}\n弱项：{weaknesses}\n应对建议：{plans}\n'
             f'【近期状态】{trend_text}\n'
+            f'【英雄熟练度】{mastery_text}\n'
             f'【历史分路】{matchup_text}\n'
             f'【同英雄装备样本】{item_text}。装备 ID 仅为历史记录，不是当前版本出装推荐。'
         )
+        self._draw_trend(trend.get("recent_series",[]) if trend.get("confidence")=="comparative" else [])
+    def _draw_trend(self, series):
+        canvas=self.trend_canvas
+        canvas.delete("all")
+        width=max(canvas.winfo_width(),420)
+        height=112
+        canvas.create_text(12,10,anchor="nw",fill="#e8f0fa",text="最近 10 场 KDA 趋势")
+        values=[row.get("kda") for row in series if row.get("kda") is not None]
+        if len(values)<2:
+            canvas.create_text(12,55,anchor="w",fill="#a5b6ca",text="有效历史样本不足，暂不绘制趋势曲线")
+            return
+        left,right,top,bottom=42,width-18,30,height-20
+        low,high=min(values),max(values)
+        if high==low: high=low+1
+        canvas.create_line(left,bottom,right,bottom,fill="#60758d")
+        valid=[row.get("kda") for row in series]
+        count=max(1,len(valid)-1)
+        points=[]
+        for i,value in enumerate(valid):
+            if value is None: continue
+            x=left+(right-left)*i/count
+            y=bottom-(value-low)/(high-low)*(bottom-top)
+            points.extend((x,y))
+        if len(points)>=4:
+            canvas.create_line(*points,fill="#79cad8",width=2,smooth=True)
+        canvas.create_text(8,top,anchor="w",fill="#a5b6ca",text=f"{high:.1f}")
+        canvas.create_text(8,bottom,anchor="w",fill="#a5b6ca",text=f"{low:.1f}")
+        canvas.create_text(right,bottom+3,anchor="se",fill="#a5b6ca",text="最近")
     def close(self):
         self.closed=True
         if self.after_id is not None:
