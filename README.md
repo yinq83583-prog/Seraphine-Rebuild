@@ -21,6 +21,7 @@
 - `src/seraphine/recovered/match_report_bridge.py`：调用原版 match_report 的接口桥。
 - `src/seraphine/recovered/unified_match_payload.py`：统一生成详细面板和迷你悬浮窗数据。
 - `src/seraphine/recovered/runtime.py`：应用层运行时入口，调用原版 `analyze` / `analyzeTeam` 并输出共享 UI 数据。
+- `src/seraphine/recovered/strategy_analysis.py`：证据驱动的对线优劣、应对策略、阵容发力期、团战标签与版本数据门禁。
 - `src/seraphine/recovered/module_catalog.py`：原版模块目录、字节码校验与按原模块名加载工具。
 - `docs/R34_ORIGINAL_MODULE_ARCHIVE.md`：R17 原始模块归档说明。
 - `docs/R33_RUNTIME_FACADE.md`：运行时入口与接入边界说明。
@@ -36,6 +37,7 @@
 - 原版 `analyzeTeam` 与十人 `analyze` 的真实字节码执行测试。
 - 玩家卡片对原版身份、段位、KDA、分数、胜率、熟练度及置信度字段的保真测试。
 - R17Runtime 双方五人阵容校验、原版分析调用与详细/悬浮窗统一输出测试。
+- 对线比较的最小样本门槛、胜率归一化、显式发力期/团战标签和装备数据版本门禁测试。
 - 原版分析栏、悬浮窗、分析服务及预测模块字节码完整性校验。
 - CI 通过仅表示恢复工具和兼容层测试通过，不表示原程序已被替换或 EXE 已经构建。
 
