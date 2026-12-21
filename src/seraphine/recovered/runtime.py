@@ -9,6 +9,8 @@ from collections.abc import Mapping, Sequence
 from types import SimpleNamespace
 from typing import Any
 
+from pathlib import Path
+
 from .module_loader import load_original_analysis, load_original_match_report
 from .unified_match_payload import build_unified_match_payload
 from .strategy_analysis import build_strategy_payload
@@ -47,8 +49,14 @@ class R17Runtime:
         match_report_pyc_path: str | None = None,
     ) -> "R17Runtime":
         """Load the frozen original analyzer and construct the app facade."""
-        if match_report_module is None and match_report_pyc_path is not None:
-            match_report_module = load_original_match_report(match_report_pyc_path)
+        if match_report_module is None:
+            if match_report_pyc_path is None:
+                repo_root = Path(__file__).resolve().parents[3]
+                candidate = repo_root / "recovery-input" / "app_lol_match_report.pyc"
+                if candidate.is_file():
+                    match_report_pyc_path = str(candidate)
+            if match_report_pyc_path is not None:
+                match_report_module = load_original_match_report(match_report_pyc_path)
         return cls(
             load_original_analysis(encoded_path),
             match_report_module=match_report_module,
