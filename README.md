@@ -29,6 +29,7 @@
 - `docs/R35_STRATEGY_ANALYSIS.md`：证据驱动的对线、团战和阵容发力期策略层。
 - `docs/R36_MATCH_REPORT_RECOVERY.md`：原版 match_report 从 PYZ 精确提取的记录。
 - `tools/extract_r17_modules.py`：从原始 EXE 可复现提取九个原版 Python 3.12 模块。
+- `tools/install_r36_modules.py`：按 module_manifest 校验大小与 SHA-256，支持恢复包 `recovery-input/` 和 `recovered_pyc/` 两种目录布局安装原版模块。
 - `docs/R17_ANALYSIS_RULES.md`：按原始字节码核对的实力分、马等分档、段位及分路规则。
 - `recovery-input/`：保存从原始 R17 PyInstaller 包提取的 Python 3.12 原始字节码封装，包括 analysis、analysis_service、analysis_bar、analysis_overlay、prediction。
 - `tools/disassemble_recovered.py`：在 Python 3.12 云端恢复字节码并生成反汇编。
@@ -43,6 +44,7 @@
 - R17Runtime 双方五人阵容校验、原版分析调用与详细/悬浮窗统一输出测试。
 - 原版 match_report 独立 `.pyc` 加载器测试（Python 3.12）。
 - R36 外置模块目录路径、缺失文件提示及原始字节码头校验测试。
+- R36 安装器两种目录布局兼容测试，以及模块被篡改时的哈希拒绝测试。
 - 对线比较的最小样本门槛、胜率归一化、显式发力期/团战标签和装备数据版本门禁测试。
 - 原版分析栏、悬浮窗、分析服务及预测模块字节码完整性校验。
 - CI 通过仅表示恢复工具和兼容层测试通过，不表示原程序已被替换或 EXE 已经构建。
@@ -51,7 +53,7 @@
 
 - 恢复并核对原版 analysis、analysis_service、prediction、analysis_bar、analysis_overlay 的可读源码与依赖关系。
 - 恢复 AnalysisBar 和 AnalysisOverlay 的可修改源码。
-- 将 R36 恢复包中的 match_report、champions、champion_info、game_info_interface `.pyc` 放入 `recovery-input/` 并验证哈希。
+- 将 R36 恢复包中的 match_report、champions、champion_info、game_info_interface `.pyc` 安装到 `recovery-input/` 并验证哈希（安装脚本已通过真实 R40 ZIP 的本地解压安装验证；GitHub 仓库仍未保存原始二进制）。
 - 导入/恢复完整运行时、资源、依赖和启动入口。
 - 在兼容的 PyInstaller 环境中重建 Windows x64 EXE。
 - 启动验证、游戏连接验证和悬浮窗实测。
