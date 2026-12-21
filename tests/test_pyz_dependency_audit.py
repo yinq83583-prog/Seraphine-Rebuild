@@ -52,7 +52,7 @@ def test_pyz_toc_parser_rejects_invalid_header():
 
 
 def test_import_scanner_keeps_relative_level_and_fromlist_per_import():
-    source = "\\n".join((
+    source = chr(10).join((
         "from . import sibling",
         "from ..package import item",
         "import json",
