@@ -10,7 +10,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import shutil
 from pathlib import Path
 
 INSTALL_MODULES = (
@@ -31,9 +30,15 @@ def install_recovery_modules(kit: Path, destination: Path) -> list[Path]:
         record = manifest.get("modules", {}).get(module_name)
         if not isinstance(record, dict):
             raise ValueError(f"Module missing from R36 manifest: {module_name}")
-        source = kit / record["file"]
-        if not source.is_file():
-            raise FileNotFoundError(f"R36 module file missing: {source}")
+        relative = Path(record["file"])
+        candidates = (kit / relative, kit / "recovery-input" / relative.name,
+                      kit / "recovered_pyc" / relative.name)
+        source = next((candidate for candidate in candidates if candidate.is_file()), None)
+        if source is None:
+            searched = ", ".join(str(candidate) for candidate in candidates)
+            raise FileNotFoundError(
+                f"R36 module file missing for {module_name}; searched: {searched}"
+            )
         data = source.read_bytes()
         digest = hashlib.sha256(data).hexdigest()
         if len(data) != int(record["pyc_bytes"]):
