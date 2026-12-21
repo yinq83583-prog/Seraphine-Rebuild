@@ -109,6 +109,19 @@ class HistoryReviewTests(unittest.TestCase):
         matchup=result["players"][0]["history"]["same_lane_matchups"][0]
         self.assertEqual(matchup["reliability"],"low_sample")
         self.assertEqual(matchup["games"],1)
+    def test_player_profile_requires_five_same_patch_queue_samples(self):
+        anchor=match("anchor")
+        result=review_match(anchor,[match("h1"),match("h2"),match("h3"),match("h4")])
+        profile=result["players"][0]["history"]["performance_profile"]
+        self.assertEqual(profile["confidence"],"low_sample")
+        self.assertEqual(profile["strengths"],[])
+        self.assertEqual(profile["weaknesses"],[])
+        result=review_match(anchor,[match(f"h{i}") for i in range(5)])
+        profile=result["players"][0]["history"]["performance_profile"]
+        self.assertEqual(profile["confidence"],"sample_based")
+        self.assertIn("同版本同队列历史胜率较高",profile["strengths"])
+        self.assertIn("历史 KDA 表现较好",profile["strengths"])
+        self.assertTrue(profile["response_plan"])
     def test_champion_sample_distribution(self):
         anchor=match("anchor")
         h1=match("h1",champion="Ahri")
