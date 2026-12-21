@@ -25,7 +25,7 @@
 - `docs/R34_ORIGINAL_MODULE_ARCHIVE.md`：R17 原始模块归档说明。
 - `docs/R33_RUNTIME_FACADE.md`：运行时入口与接入边界说明。
 - `docs/R17_ANALYSIS_RULES.md`：按原始字节码核对的实力分、马等分档、段位及分路规则。
-- `recovery-input/`：保存从原始 R17 PyInstaller 包提取的 Python 3.12 原始字节码封装，包括 analysis、analysis_service、analysis_bar、analysis_overlay、prediction、champions、champion_info。
+- `recovery-input/`：保存从原始 R17 PyInstaller 包提取的 Python 3.12 原始字节码封装，包括 analysis、analysis_service、analysis_bar、analysis_overlay、prediction。
 - `tools/disassemble_recovered.py`：在 Python 3.12 云端恢复字节码并生成反汇编。
 - `.github/workflows/r17-analysis-recovery.yml`：云端恢复任务，尝试使用 pycdc 生成可读源码并上传 artifact。
 
