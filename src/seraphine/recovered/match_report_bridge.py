@@ -1,8 +1,7 @@
 """Bridge the confirmed R17 match_report API into shared presentation payloads.
 
-The frozen R17 executable contains app.lol.match_report with the functions
-referenced below. This module calls those functions when supplied by the
-recovered application runtime; it does not invent champion or patch data.
+This adapter reuses the original R17 coaching and timing functions. It does
+not invent champion counters, item builds, or patch-specific recommendations.
 """
 from __future__ import annotations
 
@@ -17,6 +16,10 @@ def _call(function: Any, *args: Any, **kwargs: Any) -> Any:
         return function(*args, **kwargs)
     except (TypeError, ValueError, KeyError, AttributeError):
         return None
+
+
+def _sequence(value: Any) -> Sequence[Any]:
+    return value if isinstance(value, Sequence) and not isinstance(value, (str, bytes)) else ()
 
 
 def build_match_report_extension(
@@ -42,66 +45,54 @@ def build_match_report_extension(
         includeAdvice=include_advice,
         includePrediction=include_prediction,
     )
-    if not isinstance(detailed, Sequence) or isinstance(detailed, (str, bytes)):
-        detailed = []
-    detailed_lines = [str(line) for line in detailed if line not in (None, "")]
+    detailed_lines = [
+        str(line) for line in _sequence(detailed) if line not in (None, "")
+    ]
 
-    ally = analysis.get("ally", [])
-    enemy = analysis.get("enemy", [])
-    lanes = analysis.get("lanes", [])
-    ally = ally if isinstance(ally, Sequence) and not isinstance(ally, (str, bytes)) else []
-    enemy = enemy if isinstance(enemy, Sequence) and not isinstance(enemy, (str, bytes)) else []
-    lanes = lanes if isinstance(lanes, Sequence) and not isinstance(lanes, (str, bytes)) else []
+    ally = _sequence(analysis.get("ally", []))
+    enemy = _sequence(analysis.get("enemy", []))
+    lanes = _sequence(analysis.get("lanes", []))
 
     lane_plans = []
     lane_advice = getattr(match_report_module, "laneAdvice", None)
-    if callable(lane_advice):
-        for lane in lanes:
-            if not isinstance(lane, Mapping):
-                continue
-            position = lane.get("position") or lane.get("positionName")
-            verdict = lane.get("verdict", "待定")
-            own = lane.get("ally") or {}
-            opposing = lane.get("enemy") or {}
-            advice = _call(lane_advice, position, verdict, own, opposing, champion_repository)
-            if advice:
-                lane_plans.append({
-                    "position": position,
-                    "verdict": verdict,
-                    "advice": str(advice),
-                })
+    for lane in lanes:
+        if not isinstance(lane, Mapping):
+            continue
+        position = lane.get("position") or lane.get("positionName")
+        verdict = lane.get("verdict", "待定")
+        own = lane.get("ally") or {}
+        opposing = lane.get("enemy") or {}
+        advice = _call(lane_advice, position, verdict, own, opposing, champion_repository)
+        if advice:
+            lane_plans.append({
+                "position": position,
+                "verdict": verdict,
+                "advice": str(advice),
+            })
 
     team_plans = _call(
         getattr(match_report_module, "teamPlayPlans", None),
-        ally,
-        enemy,
-        champion_repository,
-        no_lanes,
+        ally, enemy, champion_repository, no_lanes,
     )
     timing = _call(
         getattr(match_report_module, "teamTiming", None),
-        ally,
-        enemy,
-        champion_repository,
-        no_lanes,
+        ally, enemy, champion_repository, no_lanes,
+        _sequence(analysis.get("allyChampions", [])),
+        _sequence(analysis.get("enemyChampions", [])),
     )
 
+    # The original _laneContext(analysis) builds the exact context shape
+    # expected by playerCoaching; use it rather than inventing a new structure.
+    context = _call(getattr(match_report_module, "_laneContext", None), analysis)
     player_coaching = getattr(match_report_module, "playerCoaching", None)
     coached_players = []
-    for side, players, opponents in (
-        ("ally", ally, enemy),
-        ("enemy", enemy, ally),
-    ):
+    for side, players in (("ally", ally), ("enemy", enemy)):
         for player in players:
             if not isinstance(player, Mapping):
                 continue
             advice = _call(
-                player_coaching,
-                player,
-                champion_repository,
-                side == "ally",
-                {"lanes": lanes, "ally": ally, "enemy": enemy},
-                no_lanes,
+                player_coaching, player, champion_repository, side == "ally",
+                context, no_lanes,
             )
             if advice:
                 coached_players.append({
