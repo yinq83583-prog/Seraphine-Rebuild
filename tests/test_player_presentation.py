@@ -49,3 +49,46 @@ def test_overlay_is_compact_and_does_not_mutate_full_view():
     assert len(compact["players"]) == 3
     assert len(compact["lanes"]) == 5
     assert len(view["players"]) == 10
+
+
+def test_player_card_exposes_original_r17_analysis_metrics_and_identity():
+    card = build_player_card({
+        "puuid": "riot-puuid",
+        "summonerId": "summoner-123",
+        "name": "Player",
+        "tagLine": "NA1",
+        "championId": 266,
+        "selectedPosition": "TOP",
+        "rankText": "钻石 II",
+        "rankScoreFinal": 82.4,
+        "rankScore": 76.2,
+        "formScore": 68.1,
+        "momentumScore": 55.0,
+        "championScore": 91.0,
+        "percentile": 0.9,
+        "lobbyRank": 2,
+        "winRate": 0.61,
+        "rawWinRate": 0.58,
+        "championWinRate": 0.7,
+        "games": 12,
+        "confidence": 0.82,
+        "isAlly": True,
+        "kills": 84,
+        "deaths": 36,
+        "assists": 102,
+        "kda": 5.17,
+        "label": "上等马",
+    })
+    assert card["puuid"] == "riot-puuid"
+    assert card["summoner_id"] == "summoner-123"
+    assert card["tag"] == "NA1"
+    assert card["champion_id"] == 266
+    assert card["position"] == "TOP"
+    assert card["rank"] == "钻石 II"
+    assert card["score"] == 82.4
+    assert card["rank_score"] == 76.2
+    assert card["lobby_rank"] == 2
+    assert card["win_rate"] == 0.61
+    assert card["games"] == 12
+    assert card["is_ally"] is True
+    assert card["kda"] == 5.17
