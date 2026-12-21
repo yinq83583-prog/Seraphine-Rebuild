@@ -81,7 +81,12 @@ def launch(smoke_output=None):
         team = payload.get("team", [])
         synergy = analyze_team_synergy(team)
         curve = phase_curve(team)
-        opening_info.set(f"开局分析摘要：{lane_text}。阵容协同覆盖 {synergy['coverage_percent']}%；发力峰值：{curve['peak_phase']}。具体样本、风险和打法请查看“阵容策略分析”。")
+        plans = payload.get("lane_plans", [])
+        plan_text = "；".join(
+            f"{lanes[i].get('lane','分路')}：{plans[i].get('posture','数据不足')}"
+            for i in range(min(5, len(lanes), len(plans)))
+        )
+        opening_info.set(f"开局分析摘要：{lane_text}。分路打法：{plan_text or '样本不足，先稳健运营'}。阵容协同覆盖 {synergy['coverage_percent']}%；发力峰值：{curve['peak_phase']}。详细证据和应对方案见“阵容策略分析”。")
         if live_panel_ref["panel"] is not None:
             live_panel_ref["panel"].set_strategy_summary(payload)
     toolbar = ttk.Frame(shell)
