@@ -1,4 +1,4 @@
-name: R65 Windows x64 desktop
+name: R66 Windows x64 desktop
 on:
   workflow_dispatch:
   push:
@@ -14,7 +14,7 @@ on:
       - 'README_R60.md'
       - 'README_R61.md'
       - 'README_R62.md'
-      - 'README_R65.md'
+      - 'README_R66.md'
       - 'tests/test_draft_watcher_r61.py'
       - 'tests/test_league_client_r62.py'
       - 'tests/test_lcu_draft_integration_r63.py'
@@ -50,7 +50,7 @@ jobs:
         with:
           python-version: '3.12'
           architecture: x64
-      - name: R51 R52 R53 R55 R56 R57 R58 R59 R60 R61 R62 R63 R64 R65 regression tests
+      - name: R51 R52 R53 R55 R56 R57 R58 R59 R60 R61 R62 R63 R64 R65 R66 regression tests
         shell: pwsh
         run: |
           $env:PYTHONPATH = "src"
@@ -86,17 +86,17 @@ jobs:
         shell: pwsh
         run: |
           python -m pip install pyinstaller==6.12.0
-          python -m PyInstaller --noconfirm --clean --onefile --windowed --paths src --name Seraphine_R65 desktop_entry.py
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --paths src --name Seraphine_R66 desktop_entry.py
       - name: Frozen GUI creation smoke test
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath .\dist\Seraphine_R65.exe -ArgumentList '--gui-smoke --export gui-output.json' -PassThru
+          $p = Start-Process -FilePath .\dist\Seraphine_R66.exe -ArgumentList '--gui-smoke --export gui-output.json' -PassThru
           if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "GUI smoke timed out" }
           if ($p.ExitCode -ne 0 -or -not (Test-Path gui-output.json)) { throw "GUI failed" }
           $gui = Get-Content gui-output.json -Raw | ConvertFrom-Json
           if ($gui.gui_smoke -ne $true -or $gui.tabs -ne 7 -or $gui.live_connected -ne $false) { throw "Wrong GUI output" }
       - uses: actions/upload-artifact@v4
         with:
-          name: Seraphine_R65_Windows_x64
-          path: dist/Seraphine_R65.exe
+          name: Seraphine_R66_Windows_x64
+          path: dist/Seraphine_R66.exe
           if-no-files-found: error
